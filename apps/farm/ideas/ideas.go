@@ -421,8 +421,12 @@ func (s *Service) judge(idea *Idea, c agro.Crop, o agro.Option) (off *Idea) {
 			idea.Band, idea.Why = BandNew, "The climate and soil suit it, but it is outside the reviewed library: there is no local season, dose or trial behind it. Try a few plants first."
 		case c.ClimateAnalog:
 			idea.Band, idea.Why = BandNew, "The climate here matches where it is grown, but it is new to India: little local experience and few buyers. Try a small area and find the buyer first."
+		case len(c.Windows) > 0 && risk != "":
+			idea.Band, idea.Why = BandCommon, "A crop of this district, with its own local sowing window. The plot can grow it, but: "+lower(risk)
 		case len(c.Windows) > 0:
 			idea.Band, idea.Why = BandCommon, "A crop of this district, with its own local sowing window, and the plot suits it."
+		case risk != "" && !has(o.Risks, "season.unusual"):
+			idea.Band, idea.Why = BandCommon, "A usual crop for this season. The plot can grow it, but: "+lower(risk)
 		case has(o.Risks, "season.unusual"):
 			idea.Band, idea.Why = BandNew, "It fits the plot, but not in its usual season: a crop out of season can meet a better price, and more pests."
 		default:
@@ -444,7 +448,12 @@ func (s *Service) judge(idea *Idea, c agro.Crop, o agro.Option) (off *Idea) {
 		idea.Why = fmt.Sprintf("In the open field it scores %d of 100: %s With the method %q it scores %d.", o.Score, lower(risk), with.Name, with.Score)
 		idea.Why += costly(with)
 	case o.Score >= agro.Fair && !has(o.Risks, climate...):
+		// A usual crop of the place that this plot holds back stays with
+		// the usual crops: "new" is for what is not grown here.
 		idea.Verdict, idea.Band = Stretch, BandNew
+		if !c.Experimental && !c.ClimateAnalog && (len(c.Windows) > 0 || !has(o.Risks, "season.unusual")) {
+			idea.Band = BandCommon
+		}
 		idea.Why = "It can work here with care, but something is against it: " + lower(risk)
 		if with != nil && with.Score < o.Score+5 {
 			idea.With = nil

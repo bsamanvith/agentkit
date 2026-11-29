@@ -140,7 +140,9 @@ function IdeaCard({ idea }: { idea: Idea }) {
       )}
       {idea.verdict !== "unrealistic" && idea.sell.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-muted-foreground">Where to sell ({idea.sell.length} ways)</summary>
+          <summary className="cursor-pointer text-muted-foreground">
+            Where to sell ({idea.sell.length} {idea.sell.length === 1 ? "way" : "ways"})
+          </summary>
           <ul className="mt-1 flex list-disc flex-col gap-1 pl-5">
             {idea.sell.map((r) => (
               <li key={r.id}>

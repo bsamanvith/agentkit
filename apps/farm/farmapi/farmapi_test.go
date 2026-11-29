@@ -157,6 +157,9 @@ func (fakeAssistant) Ask(_ context.Context, conv, msg string) (farmagent.Reply, 
 	if msg == "everyone busy" {
 		return farmagent.Reply{}, fmt.Errorf("turn: %w", llm.ErrRateLimited)
 	}
+	if msg == "every key refused" {
+		return farmagent.Reply{}, fmt.Errorf("turn: %w", llm.ErrAuth)
+	}
 	return farmagent.Reply{Conversation: "conv_1", Text: "you said " + msg, Tools: []string{}}, nil
 }
 
@@ -180,5 +183,9 @@ func TestAssistant(t *testing.T) {
 	var e struct{ Error string }
 	if code := call(t, srv, "POST", "/api/assistant", `{"message":"everyone busy"}`, &e); code != http.StatusServiceUnavailable || !strings.Contains(e.Error, "busy") {
 		t.Errorf("ask when no model can answer: %d %q, want 503 and a farmer's message", code, e.Error)
+	}
+	// A refused key does not get better in a minute: no "try again".
+	if code := call(t, srv, "POST", "/api/assistant", `{"message":"every key refused"}`, &e); code != http.StatusServiceUnavailable || strings.Contains(e.Error, "try again") {
+		t.Errorf("ask when every key is refused: %d %q, want 503 without try again", code, e.Error)
 	}
 }

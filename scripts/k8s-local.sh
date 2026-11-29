@@ -153,6 +153,14 @@ up() {
 		fi
 		kn rollout status "deployment/$d" --timeout=180s
 	done
+	if [ -n "${EXTRA_CA_FILE:-}" ]; then
+		# The farm app calls out too (maps, climate, weather, its model).
+		kn patch statefulset/farm --type strategic -p '{"spec":{"template":{"spec":{
+			"volumes":[{"name":"extra-ca","configMap":{"name":"agentkit-extra-ca"}}],
+			"containers":[{"name":"farm",
+				"env":[{"name":"SSL_CERT_DIR","value":"/etc/ssl/certs:/etc/ssl/extra"}],
+				"volumeMounts":[{"name":"extra-ca","mountPath":"/etc/ssl/extra","readOnly":true}]}]}}}}' >/dev/null
+	fi
 	if [ -n "$restart" ]; then
 		kn rollout restart statefulset/farm >/dev/null
 	fi
@@ -160,7 +168,7 @@ up() {
 	echo
 	echo "Console: $url"
 	echo "API token (the console asks for it): $(secret_value api-token)"
-	echo "Farm app: scripts/k8s-local.sh farm, then $farm_url"
+	echo "Farm app: ${FARM_FORWARD_CMD:-scripts/k8s-local.sh farm}, then $farm_url"
 }
 
 status() {
@@ -168,7 +176,7 @@ status() {
 	kn get pods,services
 	echo
 	echo "Console: $url (token: scripts/k8s-local.sh token)"
-	echo "Farm app: scripts/k8s-local.sh farm, then $farm_url"
+	echo "Farm app: ${FARM_FORWARD_CMD:-scripts/k8s-local.sh farm}, then $farm_url"
 }
 
 case "${1:-help}" in

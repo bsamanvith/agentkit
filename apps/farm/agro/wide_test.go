@@ -48,3 +48,34 @@ func TestWideTier(t *testing.T) {
 		t.Errorf("coffee: %+v, %v", c.Common, err)
 	}
 }
+
+// ECOCROP's rainfall is the year's where a plant grows; an annual drinks
+// its share of it. Lettuce on a reliable borewell is not short of water,
+// and a perennial keeps the yearly range.
+func TestWideWaterIsTheSeasons(t *testing.T) {
+	t.Parallel()
+	w, err := agro.Wide()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lettuce, err := w.Crop("lactuca_sativa_var_capitata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lettuce.WaterMM[1] > 400 || lettuce.WaterMM[0] < 100 {
+		t.Errorf("lettuce needs %v mm over a %v-day season, want a season's water (FAO-56: near 250 mm)", lettuce.WaterMM, lettuce.Days)
+	}
+	bore := agro.Profile{Water: []agro.Water{{Kind: agro.Borewell, Reliable: true}}}
+	res, err := agro.Recommend(w, agro.Request{
+		Climate: agrotest.Hyderabad(), Profile: bore, Crops: []string{lettuce.ID},
+		Today: time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range res.Options[0].Risks {
+		if n.ID == "water.short" {
+			t.Errorf("lettuce on a reliable borewell: %s", n.Message)
+		}
+	}
+}

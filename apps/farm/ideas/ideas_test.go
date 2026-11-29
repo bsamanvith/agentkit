@@ -387,3 +387,33 @@ func TestGain(t *testing.T) {
 		t.Errorf("nothing gained, got %+v", g)
 	}
 }
+
+// Rice on a red sandy plot with a borewell: a usual crop of Kadapa, so it
+// stays with the usual crops, and its reason names what holds it back
+// rather than saying the plot suits it.
+func TestUsualCropHeldBackStaysUsual(t *testing.T) {
+	t.Parallel()
+	s, id := setup(t, irrigated)
+	i := find(t, ask(t, s, id, ideas.Ask{Search: "rice"}), "rice")
+	if i.Band != ideas.BandCommon {
+		t.Errorf("rice: band %s, want %s: %s", i.Band, ideas.BandCommon, i.Why)
+	}
+	if i.Open.Score < 100 && strings.Contains(i.Why, "the plot suits it") {
+		t.Errorf("rice at %d of 100: %q says the plot suits it", i.Open.Score, i.Why)
+	}
+}
+
+// On a borewell that runs dry, rice scores only fair: still one of the usual crops, as a
+// stretch, never a "new" idea.
+func TestUsualCropOnlyFairIsNotNew(t *testing.T) {
+	t.Parallel()
+	s, id := setup(t, agro.Profile{Soil: "red_sandy", Water: []agro.Water{{Kind: agro.Borewell}}})
+	i := find(t, ask(t, s, id, ideas.Ask{Search: "rice"}), "rice")
+	if i.Verdict != ideas.Stretch {
+		t.Fatalf("rice on a borewell that runs dry: %s at %d, want a stretch to test", i.Verdict, i.Open.Score)
+	}
+	if i.Verdict == ideas.Stretch && i.Band != ideas.BandCommon {
+		t.Errorf("rice, a stretch at %d of 100: band %s, want %s", i.Open.Score, i.Band, ideas.BandCommon)
+	}
+	t.Logf("rice: %s %s %d: %s", i.Verdict, i.Band, i.Open.Score, i.Why)
+}

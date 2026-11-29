@@ -1,6 +1,6 @@
 # Farm: what farmers can do, and what comes next
 
-> The product list, kept up to date. Last updated 2026-11-16.
+> The product list, kept up to date. Last updated 2026-11-29.
 > Every PR that adds, changes or removes something a farmer can see
 > updates this file (the `farm-features` skill says how). Why the app
 > exists and the farmer's year: [PRODUCT.md](PRODUCT.md). Epic:
@@ -133,6 +133,8 @@ avocado, quinoa) are scored too and marked as *climate analogs*.
 *What else could grow here?* asks a second, **experimental** tier: 1,282
 more plants from FAO's ECOCROP database (cashew, jackfruit, pineapple,
 cassava, dates, lentil, coffee, ...), scored on climate and soil alone
+(ECOCROP's yearly rainfall turned into a season's water for an annual:
+its share of the year)
 and marked experimental, to try on a small area. They are never offered
 unless asked for, and cannot go into a season plan. A plant ECOCROP does
 not know from the plot's kind of climate is marked down. The 33 of them
@@ -451,7 +453,10 @@ answers the same questions ("can I grow strawberries in a polyhouse?").
 
 **The app** changes what the crop sees under a method (temperature,
 light, rain, water need, drainage, soil) and scores it again with the
-recommender's own rules. It does **not** estimate yield, running cost or
+recommender's own rules. A usual crop of the place stays in the usual
+list even when the plot holds it back, and its reason then names what
+holds it back (rice on red sandy soil: short of water) instead of saying
+the plot suits it. It does **not** estimate yield, running cost or
 profit: there are no reviewed figures yet, and the screen says so.
 
 **Behind it:** `apps/farm/ideas` (`Service.For`, `Method.Apply`,

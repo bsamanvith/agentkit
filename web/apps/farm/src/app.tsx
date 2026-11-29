@@ -179,7 +179,13 @@ export function App({ account }: { account?: SignedIn } = {}) {
               </Button>
             )}
             {config?.assistant && (
-              <Button variant="outline" size="sm" onClick={() => setChat((c) => !c)} aria-pressed={chat}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setChat((c) => !c)}
+                aria-pressed={chat}
+                aria-label="Assistant"
+              >
                 <MessageCircle /> <span className="hidden sm:inline">Assistant</span>
               </Button>
             )}

@@ -26,7 +26,7 @@ func TestWatchReplaysThenFollows(t *testing.T) {
 		r.durable("run_start")
 		r.delta()
 		r.durable("tool_call")
-		w := startWatch(ctx, t, log, b.bus, "run", bus.ID{})
+		w := startWatchPoll(ctx, t, log, b.bus, "run", bus.ID{}, wait)
 		// The log has no delta: those of a turn that ended are gone.
 		var got []stream.Event
 		for range 2 {

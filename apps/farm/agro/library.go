@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -271,13 +272,29 @@ var Wide = sync.OnceValues(func() (*Library, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range l.crops {
+	for i := range l.crops {
+		c := &l.crops[i]
 		if !c.Experimental {
 			return nil, fmt.Errorf("%w: wide tier: crop %s is not marked experimental", ErrInvalid, c.ID)
 		}
+		c.WaterMM = seasonWater(*c)
 	}
 	return l, nil
 })
+
+// seasonWater turns ECOCROP's rainfall range into the water a crop needs
+// over its season, the range the recommender wants. ECOCROP gives the
+// yearly rainfall of the places a plant grows well (lettuce: 1,100 to
+// 1,400 mm), which for a crop of two months is several times what it
+// drinks (FAO-56 puts lettuce near 250 mm). An annual's share is its
+// days over the year's; a perennial's season is the year already.
+func seasonWater(c Crop) Range {
+	if c.Perennial {
+		return c.WaterMM
+	}
+	f := min(1, c.Days.Mid()/365)
+	return Range{math.Round(c.WaterMM[0] * f), math.Round(c.WaterMM[1] * f)}
+}
 
 // Variety is a named variety or hybrid of a crop.
 type Variety struct {

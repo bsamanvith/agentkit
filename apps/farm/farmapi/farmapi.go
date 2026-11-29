@@ -357,8 +357,13 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: err.Error()})
 	case errors.Is(err, farm.ErrNotFound), errors.Is(err, farmagent.ErrUnknownConversation):
 		writeJSON(w, http.StatusNotFound, errorBody{Error: err.Error()})
-	case llm.IsRetryable(err), errors.Is(err, llm.ErrAuth):
-		// Every model of the lane is down, busy or refused its key.
+	case errors.Is(err, llm.ErrAuth):
+		// Every model of the lane refused its key: waiting does not help,
+		// so the farmer is not told to try again in a minute.
+		a.log.WarnContext(r.Context(), "farm api: no model could answer", "path", r.URL.Path, "err", err)
+		writeJSON(w, http.StatusServiceUnavailable, errorBody{Error: "the assistant is not available right now; the rest of the app works"})
+	case llm.IsRetryable(err):
+		// Every model of the lane is down or busy.
 		a.log.WarnContext(r.Context(), "farm api: no model could answer", "path", r.URL.Path, "err", err)
 		writeJSON(w, http.StatusServiceUnavailable, errorBody{Error: "the assistant is busy; try again in a minute"})
 	case errors.Is(err, context.Canceled):

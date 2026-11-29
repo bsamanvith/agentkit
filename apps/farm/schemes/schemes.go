@@ -316,7 +316,7 @@ func says(it Item) string {
 	}
 	switch it.Cover {
 	case Notified:
-		b.WriteString(" It covers the crops the state notifies each season: ask whether yours is one.")
+		b.WriteString(" This source names no crops: the state notifies the crops it covers each season, so whether yours is covered is not known here. Ask whether it is notified this season.")
 	case NotNamed:
 		b.WriteString(" Your crop is not among the crops this source names: ask whether it is notified.")
 	}

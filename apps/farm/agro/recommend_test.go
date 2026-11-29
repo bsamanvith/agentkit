@@ -103,7 +103,8 @@ func TestResultShape(t *testing.T) {
 		if o.Score < 0 || o.Score > 100 {
 			t.Errorf("%s: score %d", o.Crop, o.Score)
 		}
-		if i > 0 && o.Score > res.Options[i-1].Score {
+		// Best band first; inside a band the place's own evidence orders them.
+		if i > 0 && agro.Band(o.Score) > agro.Band(res.Options[i-1].Score) {
 			t.Errorf("%s (%d) after %s (%d): not best first", o.Crop, o.Score, res.Options[i-1].Crop, res.Options[i-1].Score)
 		}
 		if o.Sow < res.Today || o.Harvest <= o.Sow {

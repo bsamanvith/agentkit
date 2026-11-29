@@ -54,6 +54,7 @@ next: [apps/farm/docs/FEATURES.md](../apps/farm/docs/FEATURES.md).
 - [ ] [T154](T154-experimental-tier-and-varieties.md) A wide experimental tier (1,282 plants from FAO ECOCROP, answered only when asked) and varieties under a crop (266 from TNAU horticulture, Kadapa's own from its district plan)
 - [ ] [T155](T155-idea-check.md) The idea check: usual, new and unrealistic crop ideas with a verdict and its reason, growing methods (mulch and drip, tunnel, shade net, polyhouse, hydroponics) scored by the recommender's rules with the horticulture mission's cost norms, prices and where to sell; `check_ideas`, `/api/farms/{id}/ideas`, the Ideas tab
 - [x] [T156](T156-simple-phone-screens.md) Simple phone screens: "Where is your land?" first, water, big crop cards before drawing, the field's home (warning, this week, your crop, "More about this field"), Telugu and English ([design](../apps/farm/docs/DESIGN.md))
+- [x] [T157](T157-crop-suggestion-order.md) Crop suggestions ordered by what the place grows when scores are close: the district's calendar, fewer risks, fit to the water
 - [ ] [T151](T151-insurance-on-season-work.md) Crop insurance on season work: enrolment cut-offs and the 72-hour loss rule from the region's schemes, on the roadmap and the cycle, an alert two weeks ahead, `get_schemes` and `/api/farms/{id}/schemes`
 - [ ] Field watch: satellite greenness and weather per plot, a weekly background agent (to plan)
 - [ ] Land-cover cross-check: is the plot cropland (ESA WorldCover / Dynamic World) (to plan)

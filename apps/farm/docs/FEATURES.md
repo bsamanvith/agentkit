@@ -17,7 +17,7 @@ Status words: **live** (merged on main, a farmer can use it), **building**
 | 1 | [My plots](#1-my-plots) | live | land | T133, T146, T156 |
 | 2 | [The land and its surroundings](#2-the-land-and-its-surroundings) | live | land | T135, T138 |
 | 3 | [Farm layout](#3-farm-layout) | live | land | T135 |
-| 4 | [What to plant and when](#4-what-to-plant-and-when) | live | plan | T134, T137, T150 |
+| 4 | [What to plant and when](#4-what-to-plant-and-when) | live | plan | T134, T137, T150, T157 |
 | 5 | [Sun and seasons](#5-sun-and-seasons) | live | plan | T137 |
 | 6 | [Season plan for a plot](#6-season-plan-for-a-plot) | live | plan | T134 |
 | 7 | [Plot groups and how plants are spread](#7-plot-groups-and-how-plants-are-spread) | live | plan | T136 |
@@ -144,6 +144,14 @@ Tamil and Marathi), each with its next good sowing window, a
 score from 0 to 100, the reasons and the risks, and how much water rain
 will not cover. Crops from similar climates abroad (dragon fruit,
 avocado, quinoa) are scored too and marked as *climate analogs*.
+
+Many crops score near the top on a good plot, so crops within the same
+ten points are ordered by what the place grows: first a crop in the
+district's own sowing calendar, then one with fewer risks, then one that
+fits the water (a drought crop on rain-only land, a crop that needs water
+where there is a borewell or canal), and only then the exact score. With
+a borewell near Kadapa in late November, groundnut now leads, not horse
+gram; on rain-only land horse gram still does.
 
 *What else could grow here?* asks a second, **experimental** tier: 1,282
 more plants from FAO's ECOCROP database (cashew, jackfruit, pineapple,

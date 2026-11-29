@@ -281,7 +281,7 @@ func TestExperimentalTierOnlyWhenAsked(t *testing.T) {
 		if !slices.ContainsFunc(o.Risks, func(n agro.Note) bool { return n.ID == "experimental" }) {
 			t.Errorf("option %s does not say it is experimental", o.Crop)
 		}
-		if i > 0 && o.Score > r.Options[i-1].Score {
+		if i > 0 && agro.Band(o.Score) > agro.Band(r.Options[i-1].Score) {
 			t.Errorf("option %s is out of order", o.Crop)
 		}
 	}
@@ -335,5 +335,49 @@ func TestLibraryAtADistrict(t *testing.T) {
 	}
 	if v := at("Guntur", "mango"); len(v) < 10 {
 		t.Errorf("Guntur mango: %d varieties", len(v))
+	}
+}
+
+// The cards a farmer sees first. Inside a band of scores the rules cannot
+// tell apart, a crop the district plan sows in the window leads, then the
+// one with fewer risks, then the one that fits the water: with a borewell
+// a crop that uses it before a hardy rainfed one (horse gram); on rain
+// alone, the drought-tolerant one first.
+func TestRecommendAtLeadsWithWhatThePlaceGrows(t *testing.T) {
+	t.Parallel()
+	p, _ := placePlanner(t, &farmtest.Locator{Location: kadapaLoc})
+	lib := p.Library()
+	irrigated := &agro.Profile{Water: []agro.Water{{Kind: agro.Borewell, Reliable: true}}}
+	for _, c := range []struct {
+		name    string
+		profile *agro.Profile
+		around  string
+	}{
+		{"borewell, rabi", irrigated, "2026-11-25"},
+		{"rain only, kharif", nil, "2027-07-01"},
+	} {
+		r := recommendAt(t, p, planner.At{Point: kadapaPoint, Profile: c.profile}, planner.Ask{Around: c.around, Spread: 20})
+		local := func(o agro.Option) bool { return slices.Contains(ids(o.Reasons), "window.local") }
+		tolerant := func(o agro.Option) bool { x, _ := lib.Crop(o.Crop); return x.Tolerant("drought") }
+		pairs := 0
+		for i := 1; i < len(r.Options); i++ {
+			a, b := r.Options[i-1], r.Options[i]
+			if agro.Band(a.Score) != agro.Band(b.Score) || a.InRange != b.InRange {
+				continue
+			}
+			if !local(a) && local(b) {
+				t.Errorf("%s: %s (no local window) before %s (local window)", c.name, a.Crop, b.Crop)
+			}
+			if local(a) != local(b) || len(a.Risks) != len(b.Risks) || tolerant(a) == tolerant(b) {
+				continue
+			}
+			pairs++
+			if tolerant(a) == (c.profile != nil) {
+				t.Errorf("%s: %s (drought-tolerant %t) before %s", c.name, a.Crop, tolerant(a), b.Crop)
+			}
+		}
+		if pairs == 0 {
+			t.Errorf("%s: no neighbours differing only in drought tolerance: the test checks nothing", c.name)
+		}
 	}
 }

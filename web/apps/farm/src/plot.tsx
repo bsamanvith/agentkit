@@ -12,14 +12,15 @@ import {
   Sprout,
   Sun as SunIcon,
   Trash2,
-  Wheat,
+  ChevronRight,
 } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { api } from "./api";
-import { place } from "./coords";
+import { place, shortPlace } from "./coords";
 import { designShapes } from "./landview";
 import type { ZoneShape } from "./map";
-import { ReportView, StatusBadge } from "./report";
+import { ReportView } from "./report";
+import { useWords } from "./words";
 import { withHolding } from "./session";
 import { units, type Farm, type Group } from "./types";
 
@@ -40,7 +41,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export type Tab = "map" | "cycles" | "roadmap" | "care" | "land" | "sun" | "plan" | "prices" | "ideas";
+export type Tab = "map" | "cycles" | "roadmap" | "care" | "land" | "sun" | "plan" | "prices" | "ideas" | "edit";
 
 /** A plot: its map and checks, and a tab per feature that is on. */
 export default function FarmDetail({
@@ -80,108 +81,110 @@ export default function FarmDetail({
   onOpenGroup: (id: string) => void;
   onDeleted: () => void;
 }) {
+  const { t } = useWords();
   const [confirm, setConfirm] = useState(false);
   const [zones, setZones] = useState<ZoneShape[]>([]);
-  // A plot with no plan opens on its cycles: the crop and its dates are
-  // the next useful thing (basics first); one with a plan on its map.
   const planned = (farm.plan?.zones.length ?? 0) > 0;
-  const [tab, setTab] = useState<Tab>(initial ?? (cycles && !planned ? "cycles" : "map"));
+  // The field's home is its crop: what grows, its dates and this week's
+  // work (basics first). Everything else is one row away under "More
+  // about this field", each a page of its own with a way back.
+  const home: Tab = cycles ? "cycles" : "map";
+  const [tab, setTabState] = useState<Tab>(initial ?? home);
+  const setTab = (x: Tab) => {
+    setTabState(x);
+    document.getElementById("main")?.scrollTo({ top: 0 });
+  };
   const [error, setError] = useState("");
   const outlines = others
     .filter((o) => o.id !== farm.id)
     .map((o) => ({ id: o.id, name: o.name, corners: o.boundary.corners }));
-  // Cycles leads for a plot that had no plan when it was opened; the order
-  // stays put when "Use this" saves one, so no tab moves under a finger.
-  const [cyclesFirst] = useState(!planned);
-  const cyclesTab = { id: "cycles" as const, label: "Cycles", icon: <Wheat />, on: cycles };
-  const tabs: { id: Tab; label: string; icon: ReactNode; on: boolean }[] = [
-    ...(cyclesFirst ? [cyclesTab] : []),
-    { id: "map", label: "Map", icon: <MapIcon />, on: true },
-    ...(cyclesFirst ? [] : [cyclesTab]),
-    { id: "roadmap", label: "Season work", icon: <ListChecks />, on: roadmap && planned },
-    { id: "care", label: "Weather and care", icon: <CloudSun />, on: weather || (planner && automations) },
-    { id: "land", label: "Land and layout", icon: <Mountain />, on: surveyor },
-    { id: "sun", label: "Sun and seasons", icon: <SunIcon />, on: planner },
-    { id: "plan", label: "Season plan", icon: <Sprout />, on: planner },
-    { id: "prices", label: "Prices", icon: <IndianRupee />, on: prices },
-    { id: "ideas", label: "Ideas", icon: <Lightbulb />, on: ideas },
+  const pages: { id: Tab; label: string; icon: ReactNode; on: boolean }[] = [
+    { id: "care", label: t("Weather"), icon: <CloudSun />, on: weather || (planner && automations) },
+    { id: "roadmap", label: t("All the season's work"), icon: <ListChecks />, on: roadmap && planned },
+    { id: "prices", label: t("Market prices"), icon: <IndianRupee />, on: prices },
+    { id: "map", label: t("Map of the field"), icon: <MapIcon />, on: home !== "map" },
+    { id: "plan", label: t("Season plan"), icon: <Sprout />, on: planner },
+    { id: "ideas", label: t("Other crops to try"), icon: <Lightbulb />, on: ideas },
+    { id: "land", label: t("Land and layout"), icon: <Mountain />, on: surveyor },
+    { id: "sun", label: t("Sun and seasons"), icon: <SunIcon />, on: planner },
+    { id: "edit", label: t("Edit field"), icon: <Pencil />, on: true },
   ];
+  const page = pages.find((x) => x.id === tab);
   return (
-    <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      {tab === home ? (
         <div className="flex min-w-0 flex-col gap-1">
-          {group ? (
+          {group && (
             <button
-              className="flex items-center gap-1 self-start text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground"
+              className="flex min-h-10 items-center gap-1 self-start text-base font-medium text-muted-foreground hover:text-foreground"
               onClick={() => onOpenGroup(group.id)}
             >
-              <ArrowLeft className="size-3" aria-hidden="true" /> {group.name}
+              <ArrowLeft className="size-4" aria-hidden="true" /> {group.name}
             </button>
-          ) : (
-            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Plot</p>
           )}
-          <h1 className="flex items-center gap-3 text-2xl font-semibold">
-            {farm.name} <StatusBadge status={farm.report.status} />
-          </h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-[1.75rem] leading-tight font-bold">{farm.name}</h1>
+          <p className="text-lg text-[#44403c] dark:text-stone-300">
+            {farm.report.measures?.acres_text}
+            {shortPlace(farm.report.location) ? ` · ${shortPlace(farm.report.location)}` : ""}
+          </p>
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1">
+          <button
+            className="-ml-2 flex min-h-12 items-center gap-1 self-start rounded-lg px-2 text-base font-medium text-[#44403c] hover:bg-ak-hover dark:text-stone-300"
+            onClick={() => setTab(home)}
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" /> {farm.name}
+          </button>
+          <h1 className="text-[1.75rem] leading-tight font-bold">{page?.label}</h1>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-base text-ak-bad">
+          {error}
+        </p>
+      )}
+      {tab === "edit" && (
+        <div className="flex flex-col gap-3">
+          <p className="text-lg">
             {farm.report.measures?.acres_text}
             {place(farm.report.location) ? ` · ${place(farm.report.location)}` : ""}
           </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={onEdit}>
-            <Pencil /> Edit
+          <Button variant="outline" className="h-12 justify-start text-base" onClick={onEdit}>
+            <Pencil /> Rename or redraw the field
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" className="h-12 justify-start text-base" asChild>
             <a href={withHolding(`/api/farms/${encodeURIComponent(farm.id)}/geojson`)} download>
-              <Download /> GeoJSON
+              <Download /> Download the boundary (GeoJSON)
             </a>
           </Button>
           {confirm ? (
-            <>
+            <div
+              role="group"
+              aria-label="Delete the field?"
+              className="flex flex-col gap-2 rounded-xl border-2 border-[#b91c1c] p-4"
+            >
+              <p className="text-lg">Delete “{farm.name}” and all its plans? This cannot be undone.</p>
               <Button
                 variant="destructive"
-                size="sm"
+                className="h-12 text-base"
                 onClick={() => api.remove(farm.id).then(onDeleted, (e: unknown) => setError(message(e)))}
               >
                 Delete “{farm.name}” for good
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setConfirm(false)}>
+              <Button variant="ghost" className="h-12 text-base" onClick={() => setConfirm(false)}>
                 Keep it
               </Button>
-            </>
+            </div>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirm(true)} aria-label="Delete plot">
-              <Trash2 />
+            <Button
+              variant="ghost"
+              className="h-12 justify-start text-base text-ak-bad"
+              onClick={() => setConfirm(true)}
+            >
+              <Trash2 /> Delete this field
             </Button>
           )}
-        </div>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-ak-bad">
-          {error}
-        </p>
-      )}
-      {tabs.filter((t) => t.on).length > 1 && (
-        <div
-          className="sticky top-0 z-[600] -mx-4 flex gap-1 overflow-x-auto border-b bg-ak-bg/95 px-4 backdrop-blur lg:mx-0 lg:px-0"
-          role="tablist"
-          aria-label="About the plot"
-        >
-          {tabs
-            .filter((t) => t.on)
-            .map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className="flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-[#4d7c0f] aria-selected:font-medium aria-selected:text-foreground [&_svg]:size-4"
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            ))}
         </div>
       )}
       {/* A tab's page loads when first opened; the tab bar stays meanwhile. */}
@@ -221,6 +224,29 @@ export default function FarmDetail({
           </div>
         )}
       </Suspense>
-    </>
+      {tab === home && (
+        <section aria-labelledby="more-title" className="flex flex-col gap-2">
+          <h2 id="more-title" className="mt-2 text-xl font-semibold">
+            {t("More about this field")}
+          </h2>
+          <ul className="flex flex-col overflow-hidden rounded-2xl border-2 bg-ak-surface">
+            {pages
+              .filter((x) => x.on)
+              .map((x) => (
+                <li key={x.id} className="border-b last:border-b-0">
+                  <button
+                    onClick={() => setTab(x.id)}
+                    className="flex min-h-14 w-full items-center gap-4 px-4 text-left text-lg hover:bg-ak-hover [&_svg]:size-6 [&_svg]:shrink-0 [&_svg]:text-[#3f6212] dark:[&_svg]:text-[#bef264]"
+                  >
+                    {x.icon}
+                    <span className="flex-1">{x.label}</span>
+                    <ChevronRight className="text-muted-foreground" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+    </div>
   );
 }

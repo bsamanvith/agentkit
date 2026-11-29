@@ -207,11 +207,11 @@ describe("Cycles", () => {
     });
     const onFarm = vi.fn();
     render(<Cycles farm={farm} onFarm={onFarm} />);
-    expect(await screen.findByRole("heading", { name: "This cycle" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your crop" })).toBeInTheDocument();
     expect(screen.getAllByText("Black gram").length).toBeGreaterThan(0);
     expect(screen.getByText(/harvest around/)).toBeInTheDocument();
     // The later cycles are one tap away, not in the way.
-    expect(screen.queryByRole("heading", { name: "Next cycle" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Next crop" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Use this/ }));
     await waitFor(() => expect(onFarm).toHaveBeenCalled());
     const put = fetch.mock.calls.find((c) => (c as unknown as Call)[1].method === "PUT") as unknown as Call;
@@ -223,7 +223,7 @@ describe("Cycles", () => {
   it("records a sowing the farmer already did", async () => {
     const fetch = server(() => json(line()));
     render(<Cycles farm={farm} />);
-    await userEvent.click(await screen.findByRole("button", { name: /I already sowed/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /I have sown it/ }));
     const input = screen.getByLabelText("Sown on");
     await userEvent.clear(input);
     await userEvent.type(input, "2026-05-30");
@@ -240,7 +240,7 @@ describe("Cycles", () => {
       path === "/api/crops" ? json({ crops: [{ id: "groundnut", name: "Groundnut", kind: "oilseed" }] }) : json(line()),
     );
     render(<Cycles farm={farm} />);
-    await userEvent.click(await screen.findByRole("button", { name: /I already sowed/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /I have sown it/ }));
     await screen.findByRole("option", { name: "Groundnut" });
     await userEvent.selectOptions(screen.getByLabelText("What I sowed"), "groundnut");
     const input = screen.getByLabelText("Sown on");
@@ -273,7 +273,7 @@ describe("Cycles", () => {
     const fetch = server((_, init) => json(init.method === "DELETE" ? line() : l));
     render(<Cycles farm={farm} />);
     await userEvent.click(await screen.findByRole("button", { name: /What comes after: the next 2 crops/ }));
-    expect(screen.getByRole("heading", { name: "Next cycle" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next crop" })).toBeInTheDocument();
     expect(screen.getAllByText("Groundnut").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Chickpea").length).toBeGreaterThan(0);
     expect(screen.getByText(/is before that/)).toBeInTheDocument();
@@ -341,7 +341,7 @@ describe("Cycles, moving on", () => {
     unmount();
     server(() => json({ ...near(true), today: "2026-08-24" }));
     render(<Cycles farm={farm} />);
-    await screen.findByText("This cycle");
+    await screen.findByText("Your crop");
     expect(screen.queryByRole("button", { name: /Harvested/ })).not.toBeInTheDocument();
   });
 });
@@ -424,7 +424,7 @@ describe("Cycles, what the farmer sees first", () => {
     expect(await screen.findByText("Fill the gaps")).toBeInTheDocument();
     expect(screen.queryByText(/Plough/)).not.toBeInTheDocument();
     expect(screen.queryByText(/We would have suggested/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /I already sowed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /I have sown it/ })).not.toBeInTheDocument();
     expect(screen.getByText(/^Sown /)).toBeInTheDocument();
     // What was bought before sowing is behind the farmer: what is still to buy leads.
     const buy = await screen.findByRole("button", { name: /What to buy/ });

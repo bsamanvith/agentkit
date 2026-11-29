@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { plane } from "./draw";
 import { FirstRun } from "./firstrun";
+import { setLang } from "./words";
 import type { Corner, Point } from "./types";
 
 interface MapProps {
@@ -47,6 +48,7 @@ const report = {
 const option = (crop: string, name: string, sow: string, harvest: string) => ({
   crop,
   name,
+  names: { te: crop === "maize" ? "మొక్కజొన్న" : "శనగ" },
   kind: "cereal",
   sow,
   harvest,
@@ -63,8 +65,11 @@ const options = [
 ];
 
 /** The farm API for a farmer with no plots yet; calls records each method and path. */
-function server({ recommend = true, place = true } = {}) {
+const recommendAsks: Record<string, unknown>[] = [];
+
+function server({ recommend = true, place = true, soon = true } = {}) {
   const calls: string[] = [];
+  recommendAsks.length = 0;
   let farm: Record<string, unknown> = {};
   vi.stubGlobal(
     "fetch",
@@ -83,7 +88,10 @@ function server({ recommend = true, place = true } = {}) {
       if (u === "/api/crops") return json({ crops: [{ id: "maize", name: "Maize" }] });
       if (u === "/api/recommend") {
         if (!place) return json({ error: "climate unavailable" }, 503);
+        recommendAsks.push(body);
         return json({
+          location: { village: "Buddayapalli", district: "YSR Kadapa" },
+          soon: soon ? options : [],
           place: "Lalapet",
           point: body,
           regions: ["base", "Andhra Pradesh"],
@@ -110,175 +118,162 @@ function server({ recommend = true, place = true } = {}) {
           report: { status: "sound", checks: [] },
         });
       if (u.endsWith("/plan") && method === "PUT") return json({ ...farm, plan: body });
+      if (u.endsWith("/profile") && method === "PUT") return json({ ...farm, profile: body });
       return json({});
     }),
   );
   return calls;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setLang("en");
+});
 
-/** Goes through the village, the drawing and the name, as a farmer would. */
-async function drawAndSave(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByRole("textbox", { name: "Village or town" }), "Lalapet{Enter}");
+/** A ring traced with a finger: many points round a 60 m by 40 m oval. */
+const traced = Array.from({ length: 24 }, (_, i) =>
+  at(30 * Math.cos((i / 24) * 2 * Math.PI), 20 * Math.sin((i / 24) * 2 * Math.PI)),
+);
+
+/** Screen 1 by name: the village search, picking Lalapet. */
+async function findVillage(user: ReturnType<typeof userEvent.setup>) {
+  expect(screen.getByRole("heading", { level: 1, name: "Where is your land?" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Type my village name" }));
+  await user.type(screen.getByRole("textbox", { name: "Village name" }), "Lalapet{Enter}");
+  await user.click(await screen.findByRole("button", { name: /Lalapet/ }));
+}
+
+/** The last screen: trace the field and save it. */
+async function markAndSave(user: ReturnType<typeof userEvent.setup>) {
+  expect(await screen.findByRole("heading", { level: 1, name: "Mark your field" })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByTestId("map")).toHaveTextContent("16.29,80.45"));
-  await user.click(screen.getByRole("button", { name: "Next: draw the plot" }));
-  expect(screen.getByText(/Step 2 of/)).toBeInTheDocument();
-  const next = screen.getByRole("button", { name: "Next: name it" });
-  expect(next).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: /rectangle/i }));
-  act(() => map.props.onStroke?.([at(0, 0), at(30, 80)]));
-  await waitFor(() => expect(next).toBeEnabled());
-  await user.click(next);
-  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("My field");
-  await user.click(screen.getByRole("button", { name: "Save plot" }));
+  const save = screen.getByRole("button", { name: "Save my field" });
+  expect(save).toBeDisabled();
+  act(() => map.props.onStroke?.(traced));
+  expect(await screen.findByText("Your field: 0.59 acre")).toBeInTheDocument();
+  await user.click(save);
 }
 
 describe("FirstRun", () => {
-  it("takes a new farmer from the village to the plot's cycles, where our suggestion is one tap away", async () => {
+  it("asks where, then water, shows crops before any drawing, and saves the chosen crop with the field", async () => {
     const calls = server();
     const onDone = vi.fn();
     const onSaved = vi.fn();
     const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onSaved={onSaved} onDone={onDone} />);
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
-    await drawAndSave(user);
-    // The plot is saved (and can be listed) before the crop step.
-    expect(await screen.findByText("Step 4 of 4")).toBeInTheDocument();
-    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
-    await user.click(screen.getByRole("button", { name: /suggest for me/i }));
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), "cycles");
-    // Nothing is saved for the farmer: the suggestion waits for their "Use this".
-    expect(calls).not.toContain("PUT /api/farms/f1/plan");
-  });
+    render(<FirstRun planner cycles onSaved={onSaved} onDone={onDone} />);
+    await findVillage(user);
 
-  it("saves the crop the farmer names and ends on the plot's cycles", async () => {
-    const calls = server();
-    const onDone = vi.fn();
-    const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onDone={onDone} />);
-    await drawAndSave(user);
-    await screen.findByText("Step 4 of 4");
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Crop" }), "maize");
-    await screen.findByRole("region", { name: "Your dates" });
-    await user.click(screen.getByRole("button", { name: "Use this" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Do you have water besides rain?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Borewell/ }));
+    expect(recommendAsks[0]).toMatchObject({ lat: 16.29, lng: 80.45, water: [{ kind: "borewell", reliable: true }] });
+
+    // The value comes first: crops in big cards, with their dates, and nothing drawn yet.
+    expect(await screen.findByRole("heading", { level: 1, name: "Good to sow near Lalapet" })).toBeInTheDocument();
+    const cards = within(screen.getByRole("list", { name: "Good to sow here" })).getAllByRole("button");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent(/Maize.*మొక్కజొన్న.*Sow:.*Harvest:.*about/);
+    expect(calls).not.toContain("POST /api/farms");
+
+    await user.click(cards[1]!);
+    expect(screen.getByRole("heading", { level: 1, name: "Chickpea" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Get the plan for my field" }));
+    await markAndSave(user);
+
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [farm, tab] = onDone.mock.calls[0] ?? [];
     expect(tab).toBe("cycles");
-    expect(farm.plan.zones[0].crop).toBe("maize");
+    expect(farm.plan.zones[0].crop).toBe("maize"); // the stand-in server answers its first option
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: "Lalapet field" }));
+    expect(calls).toContain("PUT /api/farms/f1/profile");
+    expect(calls).toContain("POST /api/farms/f1/recommend");
     expect(calls).toContain("PUT /api/farms/f1/plan");
   });
 
-  it("without crop cycles, lists suggestions and ends on the saved season plan in four steps", async () => {
-    const calls = server();
-    const onDone = vi.fn();
-    const user = userEvent.setup();
-    render(<FirstRun planner cycles={false} onAdd={() => {}} onDone={onDone} />);
-    expect(screen.getByText("Step 1 of 4")).toBeInTheDocument();
-    await drawAndSave(user);
-
-    expect(await screen.findByText("Step 4 of 4")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /suggest for me/i }));
-    await user.click(await screen.findByRole("button", { name: /Maize/ }));
-    // Changed their mind: back to the suggestions.
-    await user.click(screen.getByRole("button", { name: "Other suggestions" }));
-    await user.click(screen.getByRole("button", { name: /Chickpea/ }));
-    const dates = screen.getByRole("region", { name: "Your dates" });
-    expect(dates).toHaveTextContent(/Sow.*(Nov 28, 2026|28 Nov 2026)/);
-    expect(dates).toHaveTextContent(/Harvest, about.*(Feb 25, 2027|25 Feb 2027)/);
-    await user.click(screen.getByRole("button", { name: "Use this" }));
-
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    const [farm, tab] = onDone.mock.calls[0] ?? [];
-    expect(tab).toBe("plan");
-    expect(farm.plan.zones[0].crop).toBe("chickpea");
-    expect(calls).toContain("POST /api/farms");
-    expect(calls).toContain("PUT /api/farms/f1/plan");
-  });
-
-  it("shows the dates of the crop the farmer names at once", async () => {
+  it("takes the place from the phone's GPS and names the field after the village the answer finds", async () => {
     server();
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: (ok: PositionCallback) =>
+          ok({ coords: { latitude: 16.29, longitude: 80.45, accuracy: 8 } } as GeolocationPosition),
+      },
+    });
+    const onSaved = vi.fn();
     const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onDone={() => {}} />);
-    await drawAndSave(user);
-    await screen.findByText("Step 4 of 4");
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Crop" }), "maize");
-    expect(await screen.findByRole("region", { name: "Your dates" })).toHaveTextContent(/Nov 25, 2026|25 Nov 2026/);
+    render(<FirstRun planner cycles onSaved={onSaved} onDone={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "I am at my field now" }));
+    await user.click(screen.getByRole("button", { name: /Only rain/ }));
+    expect(recommendAsks[0]).toMatchObject({ water: [] });
+    expect(await screen.findByRole("heading", { level: 1, name: "Good to sow near Buddayapalli" })).toBeInTheDocument();
+    expect(screen.getByText("We took your land as rain-fed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark your field" }));
+    await markAndSave(user);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ name: "Buddayapalli field" })));
   });
 
-  it("never blocks on the crop step: with the suggestions down the farmer still reaches the plot", async () => {
-    server({ recommend: false });
-    const onDone = vi.fn();
-    const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onDone={onDone} />);
-    await drawAndSave(user);
-    await screen.findByText("Step 4 of 4");
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Crop" }), "maize");
-    expect(await screen.findByRole("alert")).toHaveTextContent("climate unavailable");
-    await user.click(screen.getByRole("button", { name: /skip: go to my plot/i }));
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), "cycles");
-  });
-
-  it("ends at the saved plot in three steps when crop planning is off", async () => {
+  it("opens the village search when the GPS is refused", async () => {
     server();
-    const onDone = vi.fn();
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      geolocation: {
+        getCurrentPosition: (_: PositionCallback, no: PositionErrorCallback) => no({} as GeolocationPositionError),
+      },
+    });
     const user = userEvent.setup();
-    render(<FirstRun planner={false} cycles={false} onAdd={() => {}} onDone={onDone} />);
-    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
-    await drawAndSave(user);
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" })));
-  });
-
-  it("before drawing, can say what to sow at the village now, and drawing goes on", async () => {
-    const calls = server();
-    const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onDone={() => {}} />);
-    await user.type(screen.getByRole("textbox", { name: "Village or town" }), "Lalapet{Enter}");
-    await user.click(await screen.findByRole("button", { name: "What can I sow here now?" }));
-    const list = await screen.findByRole("list", { name: "Crops to sow here" });
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent(
-      /Maize.*Sow (Nov 20, 2026|20 Nov 2026) to .*harvest about (Mar 10, 2027|10 Mar 2027)/,
+    render(<FirstRun planner cycles onDone={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "I am at my field now" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "We could not get your location. Type your village name instead.",
     );
-    expect(screen.getByText("Maize can be sown in the next 6 weeks, around 20 November 2026.")).toBeInTheDocument();
-    expect(screen.getByText(/Assuming rain only, no irrigation, and the soil not known\./)).toBeInTheDocument();
-    expect(calls).toContain("POST /api/recommend");
-    // No plot is made for it, and the drawing is one tap away.
-    expect(calls).not.toContain("POST /api/farms");
-    await user.click(screen.getByRole("button", { name: "Next: draw the plot" }));
-    expect(screen.getByText(/Step 2 of/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Village name" })).toHaveFocus();
   });
 
-  it("never blocks drawing when what to sow here cannot be worked out", async () => {
+  it("says plainly when nothing grows if sown now, and shows the next sowing time", async () => {
+    server({ soon: false });
+    const user = userEvent.setup();
+    render(<FirstRun planner cycles onDone={() => {}} />);
+    await findVillage(user);
+    await user.click(screen.getByRole("button", { name: /Only rain/ }));
+    expect(
+      await screen.findByText("Nothing grows well if sown now. Plan for the next sowing time:"),
+    ).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Good to sow here" })).getAllByRole("button")).toHaveLength(3);
+  });
+
+  it("never dead-ends when the crops cannot be worked out: try again, or mark the field", async () => {
     server({ place: false });
+    const user = userEvent.setup();
+    render(<FirstRun planner cycles onDone={() => {}} />);
+    await findVillage(user);
+    await user.click(screen.getByRole("button", { name: /Canal/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load crops. Check your internet.");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(recommendAsks).toHaveLength(0)); // the stand-in fails before recording
+    await user.click(screen.getByRole("button", { name: "Mark your field" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Mark your field" })).toBeInTheDocument();
+  });
+
+  it("goes straight from the place to the map when crop planning is off", async () => {
+    server();
     const onDone = vi.fn();
     const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={() => {}} onDone={onDone} />);
-    await user.type(screen.getByRole("textbox", { name: "Village or town" }), "Lalapet{Enter}");
-    await user.click(await screen.findByRole("button", { name: "What can I sow here now?" }));
-    expect(await screen.findByText(/Could not work it out just now/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Next: draw the plot" }));
-    expect(screen.getByText(/Step 2 of/)).toBeInTheDocument();
+    render(<FirstRun planner={false} cycles={false} onDone={onDone} />);
+    await findVillage(user);
+    await markAndSave(user);
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), undefined));
   });
 
-  it("does not offer what to sow here without crop planning", async () => {
+  it("speaks Telugu when the farmer picks it, with the crop's Telugu name first", async () => {
     server();
     const user = userEvent.setup();
-    render(<FirstRun planner={false} cycles={false} onAdd={() => {}} onDone={() => {}} />);
-    await user.type(screen.getByRole("textbox", { name: "Village or town" }), "Lalapet{Enter}");
-    await waitFor(() => expect(screen.getByTestId("map")).toHaveTextContent("16.29,80.45"));
-    expect(screen.queryByRole("button", { name: "What can I sow here now?" })).not.toBeInTheDocument();
-  });
-
-  it("lets the farmer skip the guide for the plain plot editor", async () => {
-    server();
-    const onAdd = vi.fn();
-    const user = userEvent.setup();
-    render(<FirstRun planner cycles onAdd={onAdd} onDone={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "Skip the guide" }));
-    expect(screen.getByRole("heading", { name: "Add your first plot" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /add plot/i }));
-    expect(onAdd).toHaveBeenCalled();
+    render(<FirstRun planner cycles onDone={() => {}} />);
+    await user.click(screen.getByRole("button", { name: "తెలుగు" }));
+    expect(screen.getByRole("heading", { level: 1, name: "మీ పొలం ఎక్కడ ఉంది?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "గ్రామం పేరు టైప్ చేస్తాను" }));
+    await user.type(screen.getByRole("textbox", { name: "గ్రామం పేరు" }), "Lalapet{Enter}");
+    await user.click(await screen.findByRole("button", { name: /Lalapet/ }));
+    await user.click(screen.getByRole("button", { name: /బోరుబావి/ }));
+    const cards = within(await screen.findByRole("list", { name: "ఇక్కడ విత్తడానికి మంచివి" })).getAllByRole("button");
+    expect(cards[0]).toHaveTextContent(/^.*మొక్కజొన్న.*Maize/);
   });
 });

@@ -34,13 +34,13 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-const names: Record<number, string> = { 0: "This cycle", 1: "Next cycle", 2: "The one after" };
+const names: Record<number, string> = { 0: "Your crop", 1: "Next crop", 2: "The one after" };
 
 function Card({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <section className="rounded-xl border bg-ak-surface p-4 shadow-sm">
+    <section className="rounded-2xl border-2 bg-ak-surface p-4">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-xl font-semibold">{title}</h2>
         {aside}
       </div>
       {children}
@@ -51,8 +51,8 @@ function Card({ title, children, aside }: { title: string; children: ReactNode; 
 /** What a cycle is: crops, sowing and harvest, in the farmer's words. */
 function Summary({ c }: { c: Cycle }) {
   return (
-    <div className="flex flex-col gap-0.5 text-sm">
-      <p className="font-medium">{cropsOf(c)}</p>
+    <div className="flex flex-col gap-1 text-lg">
+      <p className="text-2xl font-bold">{cropsOf(c)}</p>
       <p>
         {c.sow_kind === "actual" ? "Sown " : "Sow "}
         {dayLabel(c.sow)}
@@ -119,17 +119,20 @@ export default function Cycles({ farm, onFarm }: { farm: Farm; onFarm?: (f: Farm
         </p>
       )}
       {now && (
-        <Now
-          line={line}
-          p={now}
-          farm={farm}
-          busy={busy}
-          run={run}
-          onLand={(f) => {
-            onFarm?.(f);
-            void run(() => cyclesApi.get(farm.id));
-          }}
-        />
+        <>
+          {farm.plan && farm.plan.zones.length > 0 && <ThisWeek farm={farm} />}
+          <Now
+            line={line}
+            p={now}
+            farm={farm}
+            busy={busy}
+            run={run}
+            onLand={(f) => {
+              onFarm?.(f);
+              void run(() => cyclesApi.get(farm.id));
+            }}
+          />
+        </>
       )}
       {later.length > 0 && !more && (
         <Button variant="outline" className="self-start" onClick={() => setMore(true)}>
@@ -192,21 +195,21 @@ function Now({
   // is that it can go in soon.
   const why = c?.origin === "suggested" ? (c.reasons ?? []).slice(0, c.reasons?.[0]?.id === "sow.soon" ? 2 : 1) : [];
   return (
-    <Card title="This cycle" aside={c && <Badge c={c} />}>
+    <Card title={names[0] ?? ""} aside={c && <Badge c={c} />}>
       {p.rest && c && <Rest p={p} c={c} />}
       {line.assumed && !sown && <Assumed farm={farm} onSaved={onLand} />}
       {p.rest && c && <h3 className="mt-3 text-sm font-medium text-muted-foreground">What comes next</h3>}
-      {c ? <Summary c={c} /> : <p className="text-sm">Nothing is suggested now: say what you will grow.</p>}
+      {c ? <Summary c={c} /> : <p className="text-lg">Nothing is suggested now: say what you will grow.</p>}
       {why.map((r) => (
         <p key={r.id} className="mt-1 text-xs text-muted-foreground">
           Why: {r.message}
         </p>
       ))}
       <Checks p={p} />
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2 [&_button]:h-12 [&_button]:text-base">
         {!p.own && p.suggested && (
           <Button
-            size="sm"
+            size="lg"
             disabled={busy}
             onClick={() => void run(() => cyclesApi.set(farm.id, 0, { accept: true }), true)}
           >
@@ -215,12 +218,12 @@ function Now({
         )}
         <EditButton farm={farm} p={p} busy={busy} run={run} />
         {c && c.sow_kind !== "actual" && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => setSowing((s) => !s)}>
-            <Sprout /> I already sowed…
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => setSowing((s) => !s)}>
+            <Sprout /> I have sown it
           </Button>
         )}
         {harvested && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => setMoving((m) => !m)}>
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => setMoving((m) => !m)}>
             Harvested: start the next cycle
           </Button>
         )}
@@ -234,7 +237,7 @@ function Now({
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button
-              size="sm"
+              size="lg"
               disabled={busy}
               onClick={() => {
                 setMoving(false);
@@ -243,7 +246,7 @@ function Now({
             >
               Yes, start the next cycle
             </Button>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => setMoving(false)}>
+            <Button variant="outline" size="lg" disabled={busy} onClick={() => setMoving(false)}>
               Not yet
             </Button>
           </div>
@@ -261,12 +264,6 @@ function Now({
           onCancel={() => setSowing(false)}
         />
       )}
-      {!sown && p.own && p.suggested && !sameCycle(p.own, p.suggested) && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          We would have suggested {cropsOf(p.suggested)}, sown {dayLabel(p.suggested.sow)}.
-        </p>
-      )}
-      {farm.plan && farm.plan.zones.length > 0 && <ThisWeek farm={farm} />}
       {c && <MethodChoice farm={farm} p={p} busy={busy} run={run} />}
       <Suspense fallback={null}>
         <Extras addons={p.addons} sown={sown} />
@@ -422,11 +419,13 @@ function Assumed({ farm, onSaved }: { farm: Farm; onSaved: (f: Farm) => void }) 
   );
 }
 
-/** The current cycle's work in the next week, from the season roadmap. */
+/**
+ * The current cycle's work in the next week, from the season roadmap: a
+ * cut-off in the next three weeks first (the insurance), then the week's
+ * jobs, then the rules that hold all season.
+ */
 function ThisWeek({ farm }: { farm: Farm }) {
-  const [tasks, setTasks] = useState<WeekTask[]>();
-  // The next open work after this week, for a week with nothing due.
-  const [next, setNext] = useState<WeekTask>();
+  const [week, setWeek] = useState<{ today: string; tasks: WeekTask[] }>();
   useEffect(() => {
     const ctl = new AbortController();
     call<{ today: string; tasks: WeekTask[] }>(
@@ -434,42 +433,67 @@ function ThisWeek({ farm }: { farm: Farm }) {
       `/api/farms/${encodeURIComponent(farm.id)}/roadmap`,
       undefined,
       ctl.signal,
-    ).then(
-      (r) => {
-        setNext(r.tasks.find((t) => t.state === "open" && !t.passed && t.date > addDays(r.today, 7)));
-        setTasks(
-          r.tasks
-            .filter((t) => t.state === "open" && !t.passed && t.date <= addDays(r.today, 7))
-            // Work dated before today that is not overdue is still to do before the sowing.
-            .map((t) => ({ ...t, late: !t.overdue && t.date < r.today })),
-        );
-      },
-      () => setTasks(undefined), // the work list is extra: the cycle stands without it
-    );
+    ).then(setWeek, () => setWeek(undefined)); // the work list is extra: the cycle stands without it
     return () => ctl.abort();
   }, [farm.id, farm.plan]);
-  if (!tasks) return null;
+  if (!week) return null;
+  const { today } = week;
+  const open = week.tasks.filter((t) => t.state === "open" && !t.passed);
+  const standing = open.filter((t) => t.standing);
+  const urgent = open.filter((t) => t.deadline && t.date >= today && t.date <= addDays(today, 21));
+  const tasks = open
+    .filter((t) => !t.standing && !urgent.includes(t) && t.date <= addDays(today, 7))
+    // Work dated before today that is not overdue is still to do before the sowing.
+    .map((t) => ({ ...t, late: !t.overdue && t.date < today }));
+  const next = open.find((t) => !t.standing && t.date > addDays(today, 7));
+  const left = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
   return (
-    <div className="mt-3 border-t pt-3">
-      <h3 className="text-sm font-medium">This week</h3>
-      {tasks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nothing due.
-          {next && ` Next: ${next.title} · ${dayLabel(next.date)}.`}
-        </p>
-      ) : (
-        <ul className="mt-1 flex flex-col gap-0.5 text-sm">
-          {tasks.slice(0, 5).map((t) => (
-            <li key={t.id}>
-              {t.title}{" "}
-              <span className="text-muted-foreground">
-                · {t.overdue ? "overdue" : t.late ? "now, before sowing" : dayLabel(t.date)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <>
+      {urgent.map((t) => (
+        <section
+          key={t.id}
+          role="note"
+          className="flex items-start gap-3 rounded-2xl border-l-4 border-[#d97706] bg-[#fef3c7] p-4 text-[#78350f]"
+        >
+          <AlertTriangle className="mt-1 size-6 shrink-0" aria-hidden="true" />
+          <p className="text-lg">
+            <span className="font-semibold">{t.title}.</span>{" "}
+            {left(t.date) === 0 ? "Today is the last day." : `${left(t.date)} days left.`}
+          </p>
+        </section>
+      ))}
+      <Card title="This week">
+        {tasks.length === 0 ? (
+          <p className="text-lg">
+            Nothing due.
+            {next && ` Next: ${next.title} · ${dayLabel(next.date)}.`}
+          </p>
+        ) : (
+          <ul className="flex flex-col divide-y">
+            {tasks.slice(0, 4).map((t) => (
+              <li key={t.id} className="flex flex-col py-2 first:pt-0 last:pb-0">
+                <span className="text-lg font-semibold">{t.title}</span>
+                <span
+                  className={
+                    t.overdue ? "text-base font-medium text-ak-bad" : "text-base text-[#57534e] dark:text-stone-400"
+                  }
+                >
+                  {t.overdue ? "Overdue" : t.late ? "Now, before sowing" : dayLabel(t.date)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {standing.map((t) => (
+          <p
+            key={t.id}
+            className="mt-3 flex items-start gap-2 border-t pt-3 text-base text-[#44403c] dark:text-stone-300"
+          >
+            <Info className="mt-0.5 size-5 shrink-0" aria-hidden="true" /> {t.title}
+          </p>
+        ))}
+      </Card>
+    </>
   );
 }
 

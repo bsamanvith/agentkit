@@ -14,7 +14,7 @@ Status words: **live** (merged on main, a farmer can use it), **building**
 
 | # | Feature | Status | Farmer's year | Since |
 |---|---|---|---|---|
-| 1 | [My plots](#1-my-plots) | live | land | T133, T146 |
+| 1 | [My plots](#1-my-plots) | live | land | T133, T146, T156 |
 | 2 | [The land and its surroundings](#2-the-land-and-its-surroundings) | live | land | T135, T138 |
 | 3 | [Farm layout](#3-farm-layout) | live | land | T135 |
 | 4 | [What to plant and when](#4-what-to-plant-and-when) | live | plan | T134, T137, T150 |
@@ -57,15 +57,29 @@ or town and the map flies there; zoomed out, a tap zooms in. While the
 pencil or rectangle is on, one finger draws and two fingers move the map
 (or *Move map* frees one finger to pan).
 
-**First run.** A farmer with no plots is walked through it in four
-short steps on the phone (always four once the app knows the crop step
-is there; it waits for that before showing a count): find the village,
-draw the plot, name it (size optional), then say the crop or tap
-*Suggest for me*. It ends on the plot's *Cycles* tab with the crop, the
-sowing and harvest dates and this week's work, and one *Use this* tap
-keeps the suggestion. The new plot is in the sidebar at once, even if
-the farmer leaves the guide there. Every step after the drawing can be
-skipped, and the guide itself too.
+**First run** (T156). A farmer with no plots gets one question a
+screen, in big type, in Telugu or English (one tap; the phone's language
+picks the start): *Where is your land?* (*I am at my field now* takes the
+phone's GPS; or they type the village and tap it in a short list), then
+*Do you have water besides rain?* (rain only, borewell, open well, canal,
+tank, farm pond), then *Good to sow near (village)*: three big crop
+cards, each with a picture, the name in Telugu and English, when to sow
+and when it comes off, before anything is drawn. A tap on a crop shows
+its dates and *Get the plan for my field*; then *Mark your field*: trace
+round it with one finger on the satellite map (the size shows as soon as
+it is checked; *Undo* and *Start again*; walking, lines, a rectangle or
+typed corners under *Other ways to mark*). *Save my field* saves it as
+"(village) field" with the water and the chosen crop, and opens it on
+its crop with this week's work. A refused GPS opens the search; crops
+that fail to load offer *Try again*; nothing to sow now is said plainly
+with the next time. Rules for these screens: [DESIGN.md](DESIGN.md).
+
+**A field's home** (T156). A farmer with one field opens straight on
+it: a warning when a cut-off is near (insurance), *This week*, *Your
+crop*; everything else is a row under *More about this field* (weather,
+the season's work, prices, map, season plan, other crops to try, land
+and layout, sun and seasons, edit field), each a page with a way back.
+The header has a word under every icon: *Menu*, *Alerts*, *Ask*.
 
 **Areas.** On the *Season plan* tab the farmer can divide a plot into
 areas: cut it with a line drawn across it, or draw a shape (pencil or
@@ -88,7 +102,8 @@ them again as zones.
 `apps/farm/farm` (verifier, store), `apps/farm/nominatim` (place),
 `agro` (plan check). Web: `editor.tsx`, `sketch.ts` (drawing tools and
 undo), `draw.ts` (simplifying a stroke, the rectangle, cutting and
-clipping areas), `map.tsx`, `report.tsx`, `areas.tsx`, `firstrun.tsx`.
+clipping areas), `map.tsx`, `report.tsx`, `areas.tsx`, `firstrun.tsx`, `big.tsx`,
+`words.ts`.
 Details: [PRODUCT.md, first feature](PRODUCT.md#first-feature-my-land),
 [CYCLES.md, onboarding](CYCLES.md#onboarding-t146).
 
@@ -149,9 +164,8 @@ and in YSR Kadapa the district plan's own for groundnut, red gram,
 cotton, sunflower, castor and horse gram.
 
 **Before any plot is drawn** (T150), the farmer can ask the same for a
-village: on the first run, after typing the village, *What can I sow
-here now?* shows the top three crops with their sowing window and
-harvest, or they ask the assistant "what should I sow in Pulivendula in
+village: the first run shows the top three as big cards right after the
+place and the water (T156), or they ask the assistant "what should I sow in Pulivendula in
 June". The answer uses the village's district rules (its sowing windows)
 and says what it assumed when the farmer did not say: rain only, no
 irrigation, and the soil not known. Giving the water and soil changes it.
@@ -160,7 +174,7 @@ irrigation, and the soil not known. Giving the water and soil changes it.
 libraries in `agro/data`, the recommender), climate normals from NASA
 POWER (`apps/farm/nasapower`); a place with no plot by `planner.RecommendAt`
 (the village found with Nominatim, its district from the same lookup the
-plots use), `POST /api/recommend`, web `sowhere.tsx`. Tools
+plots use), `POST /api/recommend`, web `firstrun.tsx`. Tools
 `recommend_crops`, `recommend_for_place`, `compare_crops`; skills
 `plan-season`, `research-crops`. The rule values are starter values
 that need an agronomist's review. Details:
@@ -471,11 +485,12 @@ profit an acre from cited sources; nearest markets by distance.
 
 ### 23. Crop cycles
 
-**The farmer** opens a plot's *Cycles* tab and sees this cycle first:
+**The farmer** opens a field and sees *Your crop* (once called this
+cycle) under *This week*:
 the crop (ours, or theirs), when to sow, when it comes off and this
-week's work. A plot with no plan opens on this tab. One tap takes our
-suggestion; *My own crop* changes the crop or the dates; *I already
-sowed on…* records the real day (one far from the plan saves the plan
+week's work. Every field opens on it. One tap takes our
+suggestion; *My own crop* changes the crop or the dates; *I have sown
+it* records the real day (one far from the plan saves the plan
 again with it). *How you grow it: With fertiliser / Organic* is one tap.
 When nothing suits sowing soon, the card says so first ("Nothing suits
 sowing on rainfed land before May"), then what to do meanwhile (a soil

@@ -293,6 +293,11 @@ func Score(crops []Crop, r Request) (Result, error) {
 	if !r.Climate.HasSun() {
 		res.Notes = append(res.Notes, Note{"sun.unknown", "The climate has no sunlight figures, so sunlight is not scored."})
 	}
+	rainfed := r.Profile.Rainfed()
+	drought := make(map[string]bool, len(crops))
+	for _, c := range crops {
+		drought[c.ID] = c.Tolerant("drought")
+	}
 	for _, c := range crops {
 		if c.Off && len(r.Crops) == 0 {
 			continue // switched off where the plot is, unless asked for by name
@@ -355,9 +360,48 @@ func Score(crops []Crop, r Request) (Result, error) {
 			}
 			return 1
 		}
-		return cmp.Or(b.Score-a.Score, familiar(a)-familiar(b), strings.Compare(a.Sow, b.Sow), strings.Compare(a.Crop, b.Crop))
+		return cmp.Or(
+			Band(b.Score)-Band(a.Score),
+			local(a)-local(b),
+			len(a.Risks)-len(b.Risks),
+			waterFit(drought[a.Crop], rainfed)-waterFit(drought[b.Crop], rainfed),
+			b.Score-a.Score,
+			familiar(a)-familiar(b),
+			strings.Compare(a.Sow, b.Sow),
+			strings.Compare(a.Crop, b.Crop),
+		)
 	})
 	return res, nil
+}
+
+// Band groups scores the rules cannot tell apart: the factors are starter
+// values, so 92 and 100 both mean "suits it well" (90 and up), and the
+// order within a band comes from what the place itself says (local,
+// waterFit) before the last points of the score.
+func Band(score int) int {
+	return min(score, 99) / 10
+}
+
+// local ranks a crop the district's own plan sows in this window (the
+// region pack's windows: CRIDA's contingency plans) before one it does
+// not name: what farmers there grow is the strongest evidence we have.
+func local(o Option) int {
+	for _, r := range o.Reasons {
+		if r.ID == "window.local" {
+			return 0
+		}
+	}
+	return 1
+}
+
+// waterFit ranks by the water the farmer has: on rainfed land a crop that
+// tolerates drought first; with irrigation, a crop that uses the water
+// before a hardy contingency crop (horse gram) that needs none of it.
+func waterFit(tolerant, rainfed bool) int {
+	if tolerant == rainfed {
+		return 0
+	}
+	return 1
 }
 
 // thin is how many of the weekly sowing dates one is tried of for a crop.

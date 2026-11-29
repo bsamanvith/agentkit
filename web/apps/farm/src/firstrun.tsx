@@ -461,7 +461,9 @@ function CropScreen({ option: o, back, onGo }: { option: Option; back: () => voi
     >
       <div className="flex items-center gap-4">
         <CropPicture crop={o.crop} kind={o.kind} className="size-20 text-5xl" />
-        <CropName o={o} big />
+        <span lang={lang === "te" ? "en" : "te"} className="text-2xl text-[#44403c] dark:text-stone-300">
+          {lang === "te" ? (o.names?.te ? o.name : "") : (o.names?.te ?? "")}
+        </span>
       </div>
       <dl className="grid gap-3 rounded-2xl border-2 border-[#d6d3d1] bg-ak-surface p-4 dark:border-stone-700">
         <div className="flex flex-col">

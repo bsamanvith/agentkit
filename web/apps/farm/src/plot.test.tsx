@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import FarmDetail from "./plot";
 import type { Farm } from "./types";
@@ -37,25 +38,41 @@ function show(f: Farm, cycles: boolean) {
       onDeleted={() => {}}
     />,
   );
-  return screen.getAllByRole("tab").map((t) => t.textContent);
+  const more = screen.getByRole("region", { name: "More about this field" });
+  return within(more)
+    .getAllByRole("button")
+    .map((b) => b.textContent);
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("FarmDetail", () => {
-  it("opens a plot with no plan on its cycles, the first tab", async () => {
-    expect(show(farm, true)).toEqual(["Cycles", "Map", "Sun and seasons", "Season plan"]);
-    expect(screen.getByRole("tab", { name: "Cycles" })).toHaveAttribute("aria-selected", "true");
+  it("opens on the field's crop, with everything else one row away", async () => {
+    expect(show(farm, true)).toEqual(["Map of the field", "Season plan", "Sun and seasons", "Edit field"]);
     expect(await screen.findByText("the cycles")).toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
-  it("opens a planned plot on its map, with its cycles and season work beside it", () => {
-    expect(show(planned, true)).toEqual(["Map", "Cycles", "Season work", "Sun and seasons", "Season plan"]);
-    expect(screen.getByRole("tab", { name: "Map" })).toHaveAttribute("aria-selected", "true");
+  it("lists the season's work once the field has a plan, and opens a page with a way back", async () => {
+    expect(show(planned, true)).toEqual([
+      "All the season's work",
+      "Map of the field",
+      "Season plan",
+      "Sun and seasons",
+      "Edit field",
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Map of the field" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Map of the field" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "More about this field" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "East plot" }));
+    expect(screen.getByRole("heading", { level: 1, name: "East plot" })).toBeInTheDocument();
   });
 
-  it("has no Cycles tab where the server serves no cycles", () => {
-    expect(show(farm, false)).not.toContain("Cycles");
-    expect(screen.getByRole("tab", { name: "Map" })).toHaveAttribute("aria-selected", "true");
+  it("opens on the map where the server serves no cycles, and keeps delete behind Edit field", async () => {
+    expect(show(farm, false)).not.toContain("Map of the field");
+    expect(screen.getByText("the map")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Edit field" }));
+    expect(screen.getByRole("button", { name: "Delete this field" })).toBeInTheDocument();
   });
 });

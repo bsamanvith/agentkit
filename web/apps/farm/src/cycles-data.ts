@@ -142,6 +142,10 @@ export interface WeekTask {
   passed?: boolean;
   /** Dated before today, not overdue: to do now, before the sowing. */
   late?: boolean;
+  /** A rule that holds all season ("report damage within 72 hours"), not a dated job. */
+  standing?: boolean;
+  /** A cut-off, such as the insurance enrolment's last day. */
+  deadline?: boolean;
 }
 
 // dayLabel and addDays are the roadmap's (roadmap-data.ts), repeated so

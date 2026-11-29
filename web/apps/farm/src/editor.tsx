@@ -95,6 +95,8 @@ export function Editor({
   onStep,
   onPlace,
   aside,
+  start,
+  initialName,
 }: {
   farm?: Farm;
   others: Farm[];
@@ -108,8 +110,12 @@ export function Editor({
   onPlace?: (p: Point) => void;
   /** Shown under the village search (the first run's "what can I sow here"). */
   aside?: ReactNode;
+  /** Where the map opens, for a new plot whose village is known. */
+  start?: Point;
+  /** The name a new plot starts with. */
+  initialName?: string;
 }) {
-  const [name, setName] = useState(farm?.name ?? (guided ? "My field" : ""));
+  const [name, setName] = useState(farm?.name ?? initialName ?? (guided ? "My field" : ""));
   const [declared, setDeclared] = useState(farm?.declared ? String(farm.declared.value) : "");
   const [unit, setUnit] = useState<Unit>(farm?.declared?.unit ?? "acre");
   const [corners, setCorners] = useState<Corner[]>(farm?.boundary.corners ?? []);
@@ -137,7 +143,7 @@ export function Editor({
   }, [declared, unit]);
   // A size typed but not a plain number ("2 acre 10 gunta", "2,5") is not checked: say so.
   const badSize = declared.trim() !== "" && declaredArea === undefined;
-  const [goto, setGoto] = useState<Point>();
+  const [goto, setGoto] = useState<Point | undefined>(start);
 
   // Verify as the boundary changes, a moment after the last change.
   useEffect(() => {

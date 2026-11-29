@@ -151,3 +151,26 @@
     opacity: 0;
   }
 }
+
+/* Phones: everything a size up (rem-based), so small print reads in the
+   sun on a cheap screen; the farmer's own screens size themselves bigger
+   still (big.tsx). */
+@media (max-width: 1023px) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+/* Map zoom buttons a thumb can hit: 48 px. */
+.leaflet-touch .leaflet-bar a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+  font-size: 26px;
+}
+
+/* Telugu needs room above and below its letters. */
+[lang="te"],
+:lang(te) {
+  line-height: 1.6;
+}

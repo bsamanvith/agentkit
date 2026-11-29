@@ -6,19 +6,18 @@ import {
   FolderPlus,
   Globe,
   LayoutGrid,
-  Map as MapIcon,
   Menu,
   MessageCircle,
   Plus,
   Sprout,
-  Wheat,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { LangPill } from "./big";
+import { useWords } from "./words";
 import { api } from "./api";
-import { place } from "./coords";
+import { shortPlace } from "./coords";
 import { acresOf, plantColor, plantColors, plotsOf } from "./distribution";
-import { StatusBadge } from "./report";
 import { PlotShape } from "./shape";
 import type { Config, Farm, Group } from "./types";
 import { openFarm } from "./session";
@@ -84,6 +83,7 @@ export function App({ account }: { account?: SignedIn } = {}) {
     const id = new URLSearchParams(window.location.search).get("farm");
     return id ? { kind: "farm", id } : { kind: "home" };
   });
+  const { t } = useWords();
   const [chat, setChat] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [webSettings, setWebSettings] = useState(false);
@@ -93,11 +93,18 @@ export function App({ account }: { account?: SignedIn } = {}) {
   // The first run stays on screen while it runs, though its plot is saved
   // (and listed in the sidebar) before its last step.
   const [guide, setGuide] = useState(false);
+  // A farmer with one field opens straight onto it: their crop and this
+  // week's work, not a list of one. Only on the first load.
+  const opened = useRef(false);
   const load = useCallback(() => {
     api.farms().then(
       (fs) => {
         setFarms(fs);
         if (fs.length === 0) setGuide(true);
+        const [only] = fs;
+        if (!opened.current && fs.length === 1 && only)
+          setView((v) => (v.kind === "home" ? { kind: "farm", id: only.id } : v));
+        opened.current = true;
       },
       (e: unknown) => setError(message(e)),
     );
@@ -138,8 +145,28 @@ export function App({ account }: { account?: SignedIn } = {}) {
       view={view}
       onGo={go}
       onClose={drawer ? () => setDrawer(false) : undefined}
+      onResearch={config?.research ? () => setWebSettings(true) : undefined}
+      account={account ? account.me.holding.name : undefined}
     />
   );
+
+  // The first run is the whole screen: one question, nothing around it.
+  if ((view.kind === "home" || missing) && farms && (guide || farms.length === 0) && config)
+    return (
+      <main id="main" className="min-h-dvh bg-ak-bg px-4 py-3">
+        <Suspense fallback={loading}>
+          <FirstRun
+            planner={!!config.planner}
+            cycles={!!config.cycles}
+            onSaved={(f) => setFarms((fs) => [...(fs ?? []).filter((x) => x.id !== f.id), f])}
+            onDone={(f, tab) => {
+              setFarms((fs) => [...(fs ?? []).filter((x) => x.id !== f.id), f]);
+              go({ kind: "farm", id: f.id, tab });
+            }}
+          />
+        </Suspense>
+      </main>
+    );
 
   return (
     <div className="flex h-dvh bg-ak-bg">
@@ -151,48 +178,44 @@ export function App({ account }: { account?: SignedIn } = {}) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b bg-ak-surface/95 px-3 py-2 backdrop-blur lg:px-6">
-          <Button variant="ghost" size="sm" className="lg:hidden" aria-label="Menu" onClick={() => setDrawer(true)}>
+        <header className="flex items-center gap-1 border-b bg-ak-surface/95 px-2 py-1 backdrop-blur lg:px-6 lg:py-2">
+          <HeadButton label={t("Menu")} className="lg:hidden" onClick={() => setDrawer(true)}>
             <Menu />
-          </Button>
-          <button className="flex items-center gap-2 font-semibold lg:hidden" onClick={() => go({ kind: "home" })}>
-            <Sprout className="size-5 text-ak-ok" aria-hidden="true" /> My land
+          </HeadButton>
+          <button
+            className="flex min-h-12 min-w-0 items-center gap-2 px-1 text-lg font-semibold lg:hidden"
+            onClick={() => go({ kind: "home" })}
+          >
+            <Sprout className="size-6 shrink-0 text-ak-ok" aria-hidden="true" />
+            <span className="truncate">{t("My fields")}</span>
           </button>
           <Crumbs view={missing ? { kind: "home" } : view} farms={farms ?? []} groups={groups} onGo={go} />
-          <div className="ml-auto flex gap-1.5">
+          <div className="ml-auto flex gap-1">
             {config?.automations && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => go({ kind: "alerts" })}
+              <HeadButton
+                label={t("Alerts")}
                 aria-label={`Alerts, ${unread} unread`}
+                onClick={() => go({ kind: "alerts" })}
               >
-                <Bell />
-                {unread > 0 && (
-                  <span className="rounded-full bg-ak-bad px-1.5 text-xs text-white tabular-nums">{unread}</span>
-                )}
-              </Button>
-            )}
-            {config?.research && (
-              <Button variant="ghost" size="sm" onClick={() => setWebSettings(true)} aria-label="Web research">
-                <Globe /> <span className="hidden sm:inline">Web research</span>
-              </Button>
+                <span className="relative">
+                  <Bell />
+                  {unread > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 rounded-full bg-ak-bad px-1.5 text-xs text-white tabular-nums">
+                      {unread}
+                    </span>
+                  )}
+                </span>
+              </HeadButton>
             )}
             {config?.assistant && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setChat((c) => !c)}
-                aria-pressed={chat}
+              <HeadButton
+                label={t("Ask")}
                 aria-label="Assistant"
+                aria-pressed={chat}
+                onClick={() => setChat((c) => !c)}
               >
-                <MessageCircle /> <span className="hidden sm:inline">Assistant</span>
-              </Button>
-            )}
-            {account && (
-              <Button variant="ghost" size="sm" onClick={() => go({ kind: "account" })} aria-label="Account">
-                <CircleUser /> <span className="hidden max-w-32 truncate md:inline">{account.me.holding.name}</span>
-              </Button>
+                <MessageCircle />
+              </HeadButton>
             )}
           </div>
         </header>
@@ -208,18 +231,9 @@ export function App({ account }: { account?: SignedIn } = {}) {
                 <Overview
                   farms={farms}
                   groups={groups}
-                  config={config}
-                  guide={guide}
-                  onPlot={(f) => setFarms((fs) => [...(fs ?? []).filter((x) => x.id !== f.id), f])}
-                  onDone={(f, tab) => {
-                    setFarms((fs) => [...(fs ?? []).filter((x) => x.id !== f.id), f]);
-                    // The first run ends on the plot's cycles (firstrun.tsx).
-                    go({ kind: "farm", id: f.id, tab });
-                  }}
                   onOpen={(id) => go({ kind: "farm", id })}
                   onOpenGroup={(id) => go({ kind: "group", id })}
                   onAdd={() => go({ kind: "edit" })}
-                  onAddGroup={() => go({ kind: "group-form" })}
                 />
               )}
               {view.kind === "edit" && (
@@ -351,7 +365,7 @@ function Crumbs({
   groups: Group[];
   onGo: (v: View) => void;
 }) {
-  const items: { label: string; to?: View }[] = [{ label: "Overview", to: { kind: "home" } }];
+  const items: { label: string; to?: View }[] = [{ label: "My fields", to: { kind: "home" } }];
   if (view.kind === "farm") {
     const f = farms.find((x) => x.id === view.id);
     const g = groups.find((x) => x.plots.includes(view.id));
@@ -386,25 +400,54 @@ function Crumbs({
   );
 }
 
+/** A header button with its word under the icon: no icon stands alone. */
+function HeadButton({
+  label,
+  className,
+  children,
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={
+        "flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-lg px-2 text-xs font-medium text-[#44403c] hover:bg-ak-hover aria-pressed:bg-ak-select dark:text-stone-300 [&_svg]:size-6 " +
+        (className ?? "")
+      }
+    >
+      {children}
+      <span>{label}</span>
+    </button>
+  );
+}
+
 function Sidebar({
   farms,
   groups,
   view,
   onGo,
   onClose,
+  onResearch,
+  account,
 }: {
   farms: Farm[];
   groups: Group[];
   view: View;
   onGo: (v: View) => void;
   onClose?: () => void;
+  /** Opens the web research keys, when research is on. */
+  onResearch?: () => void;
+  /** The farm's name, when signed in: the account page. */
+  account?: string;
 }) {
+  const { t } = useWords();
   const grouped = new Set(groups.flatMap((g) => g.plots));
   const loose = farms.filter((f) => !grouped.has(f.id));
   const at = (v: View) =>
     v.kind === view.kind && ("id" in v && "id" in view ? v.id === view.id : !("id" in v)) ? "page" : undefined;
   const item =
-    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-ak-hover aria-[current=page]:bg-ak-select aria-[current=page]:font-medium";
+    "flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base hover:bg-ak-hover aria-[current=page]:bg-ak-select aria-[current=page]:font-semibold";
   const plotItem = (f: Farm, color: string) => (
     <li key={f.id}>
       <button
@@ -412,10 +455,10 @@ function Sidebar({
         aria-current={at({ kind: "farm", id: f.id })}
         onClick={() => onGo({ kind: "farm", id: f.id })}
       >
-        <PlotShape farms={[f]} color={color} className="size-5 shrink-0" />
+        <PlotShape farms={[f]} color={color} className="size-6 shrink-0" />
         <span className="truncate">{f.name}</span>
-        <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-          {f.report.measures?.acres.toFixed(1)}
+        <span className="ml-auto shrink-0 text-sm text-muted-foreground tabular-nums">
+          {f.report.measures?.acres.toFixed(1)} ac
         </span>
       </button>
     </li>
@@ -423,154 +466,105 @@ function Sidebar({
   return (
     <nav aria-label="Your land" className="flex w-full flex-col">
       <div className="flex items-center justify-between px-4 py-3">
-        <button className="flex items-center gap-2 text-base font-semibold" onClick={() => onGo({ kind: "home" })}>
-          <span className="flex size-7 items-center justify-center rounded-lg bg-[#3f6212] text-white">
-            <Sprout className="size-4" aria-hidden="true" />
+        <button
+          className="flex min-h-12 items-center gap-2 text-lg font-semibold"
+          onClick={() => onGo({ kind: "home" })}
+        >
+          <span className="flex size-8 items-center justify-center rounded-lg bg-[#3f6212] text-white">
+            <Sprout className="size-5" aria-hidden="true" />
           </span>
-          My land
+          {t("My fields")}
         </button>
         {onClose && (
-          <Button variant="ghost" size="sm" aria-label="Close the menu" onClick={onClose}>
-            <X />
+          <Button variant="ghost" className="size-12" aria-label="Close the menu" onClick={onClose}>
+            <X className="size-6" />
           </Button>
         )}
       </div>
       <div className="flex-1 overflow-y-auto px-2 pb-4">
         <button className={item} aria-current={at({ kind: "home" })} onClick={() => onGo({ kind: "home" })}>
-          <LayoutGrid className="size-4 text-muted-foreground" aria-hidden="true" /> Overview
+          <LayoutGrid className="size-5 text-muted-foreground" aria-hidden="true" /> {t("My fields")}
         </button>
-        <div className="mt-4 flex items-center justify-between px-2">
-          <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Groups</h2>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 px-1.5"
-            aria-label="New group"
-            onClick={() => onGo({ kind: "group-form" })}
-          >
-            <FolderPlus className="size-3.5" />
-          </Button>
-        </div>
-        {groups.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">No groups yet.</p>}
-        <ul className="flex flex-col gap-0.5">
-          {groups.map((g) => {
-            const color = groupColor(groups, g.id);
-            return (
-              <li key={g.id}>
-                <button
-                  className={item}
-                  aria-current={at({ kind: "group", id: g.id })}
-                  onClick={() => onGo({ kind: "group", id: g.id })}
-                >
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
-                  <span className="truncate">{g.name}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">{g.plots.length}</span>
-                </button>
-                {g.plots.length > 0 && (
-                  <ul className="ml-3 border-l pl-1">{plotsOf(g, farms).map((f) => plotItem(f, color))}</ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {loose.length > 0 && (
-          <>
-            <h2 className="mt-4 px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              {groups.length > 0 ? "Not in a group" : "Plots"}
-            </h2>
-            <ul className="flex flex-col gap-0.5">{loose.map((f) => plotItem(f, "#57534e"))}</ul>
-          </>
+        {groups.length > 0 && (
+          <ul className="mt-2 flex flex-col gap-0.5">
+            {groups.map((g) => {
+              const color = groupColor(groups, g.id);
+              return (
+                <li key={g.id}>
+                  <button
+                    className={item}
+                    aria-current={at({ kind: "group", id: g.id })}
+                    onClick={() => onGo({ kind: "group", id: g.id })}
+                  >
+                    <span className="size-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
+                    <span className="truncate">{g.name}</span>
+                    <span className="ml-auto text-sm text-muted-foreground">{g.plots.length}</span>
+                  </button>
+                  {g.plots.length > 0 && (
+                    <ul className="ml-4 border-l pl-1">{plotsOf(g, farms).map((f) => plotItem(f, color))}</ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
+        {loose.length > 0 && <ul className="mt-2 flex flex-col gap-0.5">{loose.map((f) => plotItem(f, "#57534e"))}</ul>}
+        <div className="mt-4 flex flex-col gap-0.5 border-t pt-3">
+          <button className={item} onClick={() => onGo({ kind: "group-form" })}>
+            <FolderPlus className="size-5 text-muted-foreground" aria-hidden="true" /> New group of fields
+          </button>
+          {onResearch && (
+            <button className={item} onClick={onResearch}>
+              <Globe className="size-5 text-muted-foreground" aria-hidden="true" /> Web research
+            </button>
+          )}
+          {account && (
+            <button className={item} aria-current={at({ kind: "account" })} onClick={() => onGo({ kind: "account" })}>
+              <CircleUser className="size-5 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate">{account}</span>
+            </button>
+          )}
+          <div className="px-3 py-2">
+            <LangPill />
+          </div>
+        </div>
       </div>
       <div className="border-t p-3">
-        <Button className="w-full" size="sm" onClick={() => onGo({ kind: "edit" })}>
-          <Plus /> Add plot
+        <Button className="h-12 w-full text-base" onClick={() => onGo({ kind: "edit" })}>
+          <Plus /> {t("Add a field")}
         </Button>
       </div>
     </nav>
   );
 }
 
-function Stat({ label, value, icon }: { label: string; value: string; icon: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-ak-surface p-3 shadow-sm sm:flex-row sm:items-center sm:gap-3 sm:p-4">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-[#3f6212]/10 text-[#3f6212] sm:size-10 dark:text-[#bef264]">
-        {icon}
-      </span>
-      <div>
-        <p className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
-        <p className="text-xs text-muted-foreground">{label}</p>
-      </div>
-    </div>
-  );
-}
-
 function Overview({
   farms,
   groups,
-  config,
-  guide,
-  onPlot,
-  onDone,
   onOpen,
   onOpenGroup,
   onAdd,
-  onAddGroup,
 }: {
   farms?: Farm[];
   groups: Group[];
-  config?: Config;
-  /** The first run is under way. */
-  guide: boolean;
-  /** The first run saved its plot. */
-  onPlot: (f: Farm) => void;
-  onDone: (f: Farm, tab?: Tab) => void;
   onOpen: (id: string) => void;
   onOpenGroup: (id: string) => void;
   onAdd: () => void;
-  onAddGroup: () => void;
 }) {
-  // The first run waits for the configuration, so it counts its steps once.
-  if (!farms || (guide && !config)) return loading;
-  if (guide || farms.length === 0)
-    return (
-      <FirstRun planner={!!config?.planner} cycles={!!config?.cycles} onAdd={onAdd} onSaved={onPlot} onDone={onDone} />
-    );
+  const { t } = useWords();
+  if (!farms) return loading;
   const grouped = new Set(groups.flatMap((g) => g.plots));
   const loose = farms.filter((f) => !grouped.has(f.id));
   return (
-    <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Your land</h1>
-          <p className="text-sm text-muted-foreground">Plots, the groups you keep them in, and what grows where.</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={onAddGroup}>
-            <FolderPlus /> New group
-          </Button>
-          <Button size="sm" onClick={onAdd}>
-            <Plus /> Add plot
-          </Button>
-        </div>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[1.75rem] font-bold">{t("My fields")}</h1>
+        <span className="text-lg text-muted-foreground">
+          {farms.length} · {acresOf(farms).toFixed(1)} acres
+        </span>
       </div>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat
-          label={farms.length === 1 ? "plot" : "plots"}
-          value={String(farms.length)}
-          icon={<MapIcon className="size-5" />}
-        />
-        <Stat label="acres in all" value={acresOf(farms).toFixed(2)} icon={<Wheat className="size-5" />} />
-        <Stat
-          label={groups.length === 1 ? "group" : "groups"}
-          value={String(groups.length)}
-          icon={<LayoutGrid className="size-5" />}
-        />
-      </div>
-
-      <section aria-label="Groups" className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Groups</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {groups.length > 0 && (
+        <ul aria-label="Groups" className="grid gap-3 sm:grid-cols-2">
           {groups.map((g) => {
             const plots = plotsOf(g, farms);
             const color = groupColor(groups, g.id);
@@ -578,36 +572,20 @@ function Overview({
               <li key={g.id}>
                 <button
                   onClick={() => onOpenGroup(g.id)}
-                  className="group flex h-full w-full flex-col overflow-hidden rounded-xl border bg-ak-surface text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                  className="flex min-h-20 w-full items-center gap-4 rounded-2xl border-2 bg-ak-surface p-4 text-left hover:border-[#3f6212]/60"
                 >
-                  <div className="flex h-32 items-center justify-center bg-[#eef2e6] p-3 dark:bg-[#1b2117]">
-                    {plots.length > 0 ? (
-                      <PlotShape farms={plots} color={color} className="h-full w-full" />
-                    ) : (
-                      <span className="text-sm text-muted-foreground">No plots yet</span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-1.5 p-4">
-                    <span className="flex items-center gap-2 font-medium">
-                      <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden="true" />
-                      {g.name}
-                      <ChevronRight
-                        className="ml-auto size-4 text-muted-foreground transition group-hover:translate-x-0.5"
-                        aria-hidden="true"
-                      />
+                  <PlotShape farms={plots} color={color} className="size-16 shrink-0" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-xl font-semibold">{g.name}</span>
+                    <span className="text-base text-muted-foreground">
+                      {plots.length} · {acresOf(plots).toFixed(1)} acres
                     </span>
-                    <span className="text-sm text-muted-foreground">
-                      {plots.length} {plots.length === 1 ? "plot" : "plots"} · {acresOf(plots).toFixed(2)} acres
-                    </span>
-                    {g.distribution ? (
+                    {g.distribution && (
                       <span className="flex flex-wrap gap-1.5 pt-1">
                         {g.distribution.plants.map((p) => (
-                          <span
-                            key={p.id}
-                            className="flex items-center gap-1 rounded-full bg-ak-bg px-2 py-0.5 text-xs"
-                          >
+                          <span key={p.id} className="flex items-center gap-1 text-sm">
                             <span
-                              className="size-2 rounded-full"
+                              className="size-2.5 rounded-full"
                               style={{ background: plantColor(g.distribution, p.id) }}
                               aria-hidden="true"
                             />
@@ -615,42 +593,29 @@ function Overview({
                           </span>
                         ))}
                       </span>
-                    ) : (
-                      <span className="pt-1 text-xs text-muted-foreground">No plant groups yet</span>
                     )}
-                  </div>
+                  </span>
+                  <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </li>
             );
           })}
-          <li>
-            <button
-              onClick={onAddGroup}
-              className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-6 text-sm text-muted-foreground transition hover:border-ak-ok/60 hover:text-foreground"
-            >
-              <FolderPlus className="size-6" aria-hidden="true" />
-              New group
-              <span className="max-w-56 text-center text-xs">
-                Keep plots together and plan what grows where across them.
-              </span>
-            </button>
-          </li>
         </ul>
-      </section>
-
-      {loose.length > 0 && (
-        <section aria-label="Plots" className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">{groups.length > 0 ? "Plots not in a group" : "Plots"}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {loose.map((f) => (
-              <li key={f.id}>
-                <FarmCard farm={f} onOpen={() => onOpen(f.id)} />
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
-    </>
+      <ul aria-label="Plots" className="grid gap-3 sm:grid-cols-2">
+        {(groups.length > 0 ? loose : farms).map((f) => (
+          <li key={f.id}>
+            <FarmCard farm={f} onOpen={() => onOpen(f.id)} />
+          </li>
+        ))}
+      </ul>
+      <button
+        onClick={onAdd}
+        className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl border-2 border-dashed border-[#3f6212] text-lg font-semibold text-[#3f6212] dark:text-[#bef264]"
+      >
+        <Plus className="size-6" aria-hidden="true" /> {t("Add a field")}
+      </button>
+    </div>
   );
 }
 
@@ -658,19 +623,15 @@ function FarmCard({ farm: f, onOpen }: { farm: Farm; onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-xl border bg-ak-surface p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      className="flex min-h-24 w-full items-center gap-4 rounded-2xl border-2 bg-ak-surface p-4 text-left hover:border-[#3f6212]/60"
     >
-      <PlotShape farms={[f]} className="size-16 shrink-0 rounded-lg bg-[#eef2e6] p-1.5 dark:bg-[#1b2117]" />
+      <PlotShape farms={[f]} className="size-16 shrink-0 rounded-xl bg-[#eef2e6] p-1.5 dark:bg-[#1b2117]" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center justify-between gap-2">
-          <span className="truncate font-medium">{f.name}</span>
-          <StatusBadge status={f.report.status} />
-        </span>
-        <span className="text-sm">{f.report.measures?.acres_text ?? "—"}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {place(f.report.location) || "Location not checked"}
-        </span>
+        <span className="truncate text-xl font-semibold">{f.name}</span>
+        <span className="text-lg">{f.report.measures?.acres_text ?? "—"}</span>
+        <span className="truncate text-base text-muted-foreground">{shortPlace(f.report.location)}</span>
       </span>
+      <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
     </button>
   );
 }

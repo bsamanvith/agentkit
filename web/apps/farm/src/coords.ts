@@ -79,6 +79,12 @@ export function num(n: number, digits = 2): string {
 }
 
 /** Names where a plot is, from the village up: "Nampally, Hyderabad, Telangana, India". */
+/** The place in short: the village and its district. */
+export function shortPlace(l?: Location): string {
+  if (!l) return "";
+  return [...new Set([l.village ?? l.sub_district, l.district].filter((s): s is string => !!s))].join(", ") || place(l);
+}
+
 export function place(l?: Location): string {
   if (!l) return "";
   const parts: string[] = [];

@@ -824,3 +824,20 @@ export interface TestResult {
   receipts: Receipt[];
   error?: string;
 }
+
+/** What POST /api/recommend answers for a place with no plot (farmagent.PlaceAnswer). */
+export interface PlaceAnswer {
+  place: string;
+  point: Point;
+  /** The place as the geocoder names it: village, mandal, district. */
+  location?: { village?: string; sub_district?: string; district?: string; state?: string };
+  regions: string[];
+  assumed?: Note[];
+  today: string;
+  options: Option[];
+  notes?: Note[];
+  /** Field crops that suit sowing within six weeks; empty or missing when none does. */
+  soon?: Option[];
+  /** In a line: what can go in now, or that nothing can and what comes next. */
+  headline?: string;
+}

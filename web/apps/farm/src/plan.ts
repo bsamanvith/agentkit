@@ -11,8 +11,11 @@ export const colors = ["#16a34a", "#ca8a04", "#2563eb", "#db2777", "#7c3aed", "#
 
 /** The crop's name in the browser's language when we have it. */
 export function localName(names?: Record<string, string>): string {
+  if (!names) return "";
   const lang = typeof navigator === "undefined" ? "" : navigator.language.slice(0, 2);
-  return (names && names[lang]) ?? "";
+  // The phone's language when we have the name in it; else Telugu, the
+  // pilot's language, which most phones there are not set to.
+  return names[lang] ?? names.te ?? "";
 }
 
 export function formatDate(d: string): string {

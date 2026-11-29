@@ -360,6 +360,10 @@ within 72 hours" entry with nothing to tick. Two weeks before a last
 date that is not ticked, one alert goes to the bell and by the message
 lanes of [14](#14-alerts-on-the-phone-push-telegram-email-whatsapp-sms).
 Or they ask the assistant "is my crop insured, what is the last date".
+Where the scheme names no crops (PMFBY), the assistant says it cannot
+tell whether the crop is covered and to ask whether it is notified this
+season; it never says "yes, it is covered" (eval scenario "insurance for
+a crop the state notifies").
 
 **The app** reads the schemes of the plot's region pack (no model, no
 date of its own): the cycle's crops and first sowing fix the season and

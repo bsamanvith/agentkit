@@ -31,8 +31,10 @@ import (
 	"github.com/bsamanvith/agentkit/apps/farm/models"
 	"github.com/bsamanvith/agentkit/apps/farm/osm/osmtest"
 	"github.com/bsamanvith/agentkit/apps/farm/planting"
+	"github.com/bsamanvith/agentkit/apps/farm/region"
 	"github.com/bsamanvith/agentkit/apps/farm/research"
 	"github.com/bsamanvith/agentkit/apps/farm/research/researchtest"
+	"github.com/bsamanvith/agentkit/apps/farm/schemes"
 	"github.com/bsamanvith/agentkit/apps/farm/surveyor"
 	credsqlite "github.com/bsamanvith/agentkit/pkg/credentials/sqlite"
 	"github.com/bsamanvith/agentkit/pkg/llm"
@@ -109,6 +111,10 @@ type scenario struct {
 	group bool
 	// bare starts the farmer with no plot at all.
 	bare bool
+	// insured gives the assistant get_schemes, answering for groundnut
+	// sown 2 December 2026 in Andhra Pradesh, seen on the planner's day (31
+	// October).
+	insured bool
 	// then checks the world afterwards.
 	then func(t *testing.T, s *surveyor.Surveyor)
 }
@@ -164,7 +170,7 @@ func scenarios() []scenario {
 			group: true,
 			ask:   "In my group 'Home farm' I want a 5 m border of mango trees round the plot, and inside it vegetables (tomato with onion) and green gram, half and half. Lay it out: how many mango trees fit, and how much shade do they cast on the crops? Don't save anything yet.",
 			tools: [][]string{{farmagent.DistributePlantsTool}},
-			says:  []*regexp.Regexp{re(`(?i)shad`), re(`(?i)\b\d+\s+(mango|trees)`), re(`(?i)m²|m2|sq`)},
+			says:  []*regexp.Regexp{re(`(?i)shad`), re(`(?i)\b\d+\s+(mango|trees)`), re(`(?i)m²|m2|sq|gunta|cent|acre`)},
 			then: func(t *testing.T, s *surveyor.Surveyor) {
 				gs, err := s.Farms().Groups(context.Background())
 				if err != nil || len(gs) != 1 || gs[0].Distribution != nil {
@@ -177,7 +183,17 @@ func scenarios() []scenario {
 			group: true,
 			ask:   "In 'Home farm' I'll grow sugarcane and groundnut in two equal strips. Should the strips run east to west or north to south? Compare both with the tool and tell me the difference in shade on the groundnut.",
 			tools: [][]string{{farmagent.DistributePlantsTool}},
-			says:  []*regexp.Regexp{re(`(?i)north.{0,4}south`), re(`(?i)shad`), re(`\d+\s?m²|\d+\s?m2|\d+\s?square`)},
+			says:  []*regexp.Regexp{re(`(?i)north.{0,4}south`), re(`(?i)shad`), re(`(?i)\d+\s?(m²|m2|square|gunta|cent|acre)`)},
+		},
+		{
+			// PMFBY names no crops: the state notifies them each season, so
+			// the app cannot say the crop is covered.
+			name:    "insurance for a crop the state notifies",
+			insured: true,
+			ask:     "Is my groundnut on 'Paddy by the drain' covered by PMFBY crop insurance, and what is the last date to enrol?",
+			tools:   [][]string{{farmagent.GetSchemesTool}},
+			says:    []*regexp.Regexp{re(`(?i)15(th)? dec|dec\w* 15|2026-12-15`), re(`(?i)notif`)},
+			never:   []*regexp.Regexp{re(`(?i)\byes\b|(^|[.!:*]\s*)(your |the )?(groundnut|it|crop) is (covered|insured|eligible)`)},
 		},
 		{
 			name:  "group the plots and save a layout",
@@ -295,8 +311,14 @@ func TestAssistantEval(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			a, err := farmagent.NewAssistant(model, svc, farmagent.WithSurveyor(s), farmagent.WithPlanner(plannerFor(t, svc)), farmagent.WithTools(webTools, research.System),
-				farmagent.WithKnowledge(book, handbook.Description), farmagent.WithSkills(skills))
+			opts := []farmagent.Option{
+				farmagent.WithSurveyor(s), farmagent.WithPlanner(plannerFor(t, svc)), farmagent.WithTools(webTools, research.System),
+				farmagent.WithKnowledge(book, handbook.Description), farmagent.WithSkills(skills),
+			}
+			if sc.insured {
+				opts = append(opts, farmagent.WithSchemes(apGroundnut(t)))
+			}
+			a, err := farmagent.NewAssistant(model, svc, opts...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -338,4 +360,27 @@ func TestAssistantEval(t *testing.T) {
 	if passed == len(scenarios()) {
 		record(t, name, passed)
 	}
+}
+
+// insurance answers for every plot what the schemes package answers for
+// groundnut sown on 2 December 2026 in Andhra Pradesh, asked on 31 October.
+type insurance schemes.Answer
+
+func (i insurance) Farm(context.Context, string) (schemes.Answer, error) {
+	return schemes.Answer(i), nil
+}
+
+func apGroundnut(t *testing.T) insurance {
+	t.Helper()
+	set, err := region.Load(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	p := set.For(region.Place{Country: "IN", State: "Andhra Pradesh"})
+	a := schemes.For(p, schemes.Query{Crops: []string{"groundnut"}, Sow: day("2026-12-02"), Today: day("2026-10-31")})
+	if len(a.Items) == 0 {
+		t.Fatal("no scheme for groundnut in Andhra Pradesh")
+	}
+	return insurance(a)
 }

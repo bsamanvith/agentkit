@@ -12,7 +12,7 @@ const GetSchemesTool = "get_schemes"
 
 // SchemesSystem is added to the system prompt with get_schemes.
 const SchemesSystem = `
-- get_schemes answers "is my crop insured", "what is the last date to enrol", "what do I do if the crop is damaged" for a plot's current cycle: each crop insurance scheme of the plot's region, whether it covers the crop, the last date and the days left (or that it has passed, or that this season's dates are not yet announced), and how soon a loss must be reported. Answer only from it, never from memory: give its dates exactly, say they are from the notice read on its source's read date, and tell the farmer to confirm at the bank, the Rythu Seva Kendra or the insurer.`
+- get_schemes answers "is my crop insured", "what is the last date to enrol", "what do I do if the crop is damaged" for a plot's current cycle: each crop insurance scheme of the plot's region, whether it covers the crop, the last date and the days left (or that it has passed, or that this season's dates are not yet announced), and how soon a loss must be reported. Its cover says what is known: "named" (the source names the crop), "notified" (the source names no crops; the state notifies them each season, so it is not known whether this crop is covered: never say it is covered or insured, say the state notifies the crops and the farmer should ask whether theirs is one this season) or "not_named". Answer only from it, never from memory: give its dates exactly, say they are from the notice read on its source's read date, and tell the farmer to confirm at the bank, the Rythu Seva Kendra or the insurer.`
 
 // Schemes answers what crop insurance applies to a plot's current cycle;
 // *addon.Schemes is one.

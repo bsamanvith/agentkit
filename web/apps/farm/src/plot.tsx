@@ -111,7 +111,7 @@ export default function FarmDetail({
   ];
   const page = pages.find((x) => x.id === tab);
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className={`mx-auto flex w-full flex-col gap-5 ${tab === home && home === "cycles" ? "max-w-3xl" : ""}`}>
       {tab === home ? (
         <div className="flex min-w-0 flex-col gap-1">
           {group && (

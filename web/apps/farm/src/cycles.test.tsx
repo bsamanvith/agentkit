@@ -532,6 +532,8 @@ describe("cycle helpers", () => {
       "href",
       "https://pmfby.gov.in/x.pdf",
     );
-    expect(screen.getByText("Confirm at the bank, the Rythu Seva Kendra or the insurer before you rely on this.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Confirm at the bank, the Rythu Seva Kendra or the insurer before you rely on this."),
+    ).toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -272,5 +273,39 @@ func TestSeasonOf(t *testing.T) {
 		if got := agro.SeasonOf(date(t, d)); got != want {
 			t.Errorf("%s: %s, want %s", d, got, want)
 		}
+	}
+}
+
+// A pH risk says where the number came from: the farmer's test, or only
+// the soil type's usual pH.
+func TestPHRiskSaysWhereItsFrom(t *testing.T) {
+	t.Parallel()
+	l := library(t)
+	var crop string
+	acid := soil(t, l, "laterite")
+	for _, c := range l.Crops() {
+		if c.PH[0] > acid.PH[1] {
+			crop = c.ID
+			break
+		}
+	}
+	if crop == "" {
+		t.Skip("no crop in the library wants a higher pH than laterite")
+	}
+	typed := recommend(t, l, agro.Request{Soil: acid, Crops: []string{crop}})
+	tested := recommend(t, l, agro.Request{Soil: acid, Profile: agro.Profile{PH: 4.2}, Crops: []string{crop}})
+	msg := func(r agro.Result) string {
+		for _, n := range r.Options[0].Risks {
+			if n.ID == "soil.ph" {
+				return n.Message
+			}
+		}
+		return ""
+	}
+	if m := msg(typed); !strings.Contains(m, "usual pH") || !strings.Contains(m, "soil test") {
+		t.Errorf("no pH entered: %q, want it to say it is the soil type's usual pH", m)
+	}
+	if m := msg(tested); !strings.Contains(m, "4.2") || strings.Contains(m, "usual pH") {
+		t.Errorf("pH 4.2 tested: %q, want the measured number", m)
 	}
 }

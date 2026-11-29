@@ -562,7 +562,11 @@ func simulate(c Crop, r Request, sow time.Time) Season {
 		}
 		if dist > 0 {
 			soilF *= max(0.3, 1-0.25*dist)
-			note(true, "soil.ph", "The soil's pH is off its range (%.1f to %.1f).", c.PH[0], c.PH[1])
+			if measured {
+				note(true, "soil.ph", "The soil's pH (%.1f) is off its range (%.1f to %.1f).", ph, c.PH[0], c.PH[1])
+			} else {
+				note(true, "soil.ph", "%s is usually at pH %.1f to %.1f, off its range (%.1f to %.1f). That is the soil type's usual pH, not a test: a soil test (the Soil Health Card) would tell.", r.Soil.Name, r.Soil.PH[0], r.Soil.PH[1], c.PH[0], c.PH[1])
+			}
 		}
 	}
 	if soil := r.Soil; soil != nil {

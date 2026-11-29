@@ -36,7 +36,7 @@ containerd_dir=/var/lib/rancher/k3s/agent/etc/containerd
 die() { echo "cloud-k8s: $*" >&2; exit 1; }
 
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] || die "this is for Claude Code cloud sessions; on a laptop use make k8s-up"
-export KUBECONFIG="$kubeconfig" KUBE_CONTEXT=default
+export KUBECONFIG="$kubeconfig" KUBE_CONTEXT=default FARM_FORWARD_CMD="scripts/cloud-k8s.sh farm"
 
 start_docker() {
 	docker info >/dev/null 2>&1 && return

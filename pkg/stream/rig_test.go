@@ -271,11 +271,20 @@ type watch struct {
 
 func startWatch(ctx context.Context, t *testing.T, log store.EventLog, b bus.Bus, runID string, after bus.ID) *watch {
 	t.Helper()
+	return startWatchPoll(ctx, t, log, b, runID, after, poll)
+}
+
+// startWatchPoll is startWatch checking the log every every. A test that
+// wants the live deltas uses a long one: a watch a whole poll behind the
+// log takes the log, which has no deltas, and a loaded Redis can take
+// longer than the usual 20 ms to deliver.
+func startWatchPoll(ctx context.Context, t *testing.T, log store.EventLog, b bus.Bus, runID string, after bus.ID, every time.Duration) *watch {
+	t.Helper()
 	ctx, cancel := context.WithCancel(ctx)
 	w := &watch{t: t, after: after, events: make(chan stream.Event, 100000), cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(w.done)
-		for e, err := range stream.Watch(ctx, log, b, runID, after, isDone, stream.WithPoll(poll)) {
+		for e, err := range stream.Watch(ctx, log, b, runID, after, isDone, stream.WithPoll(every)) {
 			if err != nil {
 				w.err = err
 				return

@@ -35,7 +35,10 @@ spec:
             - name: ANTHROPIC_API_KEY
               valueFrom: {secretKeyRef: {name: agentkit, key: anthropic-api-key}}
           ports: [{name: http, containerPort: 8080}]
-          startupProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 2, failureThreshold: 30}
+          # The first start with a Gemini key embeds the handbook before serving
+          # (paced for the free tier: a minute or two); later starts read the
+          # vectors kept on the volume.
+          startupProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 2, failureThreshold: 150}
           readinessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 5}
           livenessProbe: {httpGet: {path: /healthz, port: http}, periodSeconds: 10}
           resources:

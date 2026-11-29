@@ -217,7 +217,7 @@ function Insurance({ s }: { s: Schemes }) {
           </li>
         ))}
       </ul>
-      <Notes notes={[`Confirm before you rely on this. ${s.confirm}`]} />
+      <Notes notes={[s.confirm]} />
     </>
   );
 }

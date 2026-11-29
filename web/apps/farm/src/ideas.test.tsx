@@ -97,7 +97,7 @@ describe("Ideas", () => {
     expect(within(usual).getByText(/About ₹6,300 a quintal/)).toBeInTheDocument();
     expect(within(usual).getByText(/Support price ₹7,263/)).toBeInTheDocument();
     expect(within(usual).getByText(/Proddatur ₹6,400/)).toBeInTheDocument();
-    expect(within(usual).getByText(/Where to sell \(1 ways\)/)).toBeInTheDocument();
+    expect(within(usual).getByText(/Where to sell \(1 way\)/)).toBeInTheDocument();
 
     const method = screen.getByRole("region", { name: "Possible with a growing method" });
     expect(within(method).getByText("A stretch")).toBeInTheDocument();
